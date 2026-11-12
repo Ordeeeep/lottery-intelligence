@@ -1,0 +1,60 @@
+# syntax=docker/dockerfile:1
+# =============================================================================
+# Lottery Intelligence - imagem de runtime
+#
+#   docker build -t lottery-intelligence .
+#   docker run --rm lottery-intelligence lotteries
+#
+# O dashboard Streamlit passa a ser o CMD na Etapa 7 (ver docs/ROADMAP.md).
+# =============================================================================
+
+FROM python:3.12-slim AS builder
+
+ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
+WORKDIR /build
+
+RUN python -m venv /opt/venv
+
+COPY pyproject.toml README.md LICENSE ./
+COPY src ./src
+
+RUN /opt/venv/bin/pip install --upgrade pip \
+ && /opt/venv/bin/pip install ".[dashboard]"
+
+
+FROM python:3.12-slim AS runtime
+
+LABEL org.opencontainers.image.title="lottery-intelligence" \
+      org.opencontainers.image.description="Analise estatistica de resultados historicos de loterias brasileiras" \
+      org.opencontainers.image.licenses="MIT"
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/opt/venv/bin:$PATH" \
+    LI_ENVIRONMENT=production \
+    LI_CONFIG_DIR=/app/config/lotteries \
+    LI_DATA_DIR=/app/data \
+    LI_LOG_FORMAT=json
+
+RUN groupadd --system app \
+ && useradd --system --gid app --create-home app
+
+COPY --from=builder /opt/venv /opt/venv
+
+WORKDIR /app
+
+COPY --chown=app:app config ./config
+COPY --chown=app:app app ./app
+
+RUN mkdir -p /app/data/raw /app/data/processed \
+ && chown -R app:app /app/data
+
+USER app
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
+  CMD lottery-intel lotteries > /dev/null || exit 1
+
+CMD ["lottery-intel", "lotteries"]

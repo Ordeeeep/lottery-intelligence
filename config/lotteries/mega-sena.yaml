@@ -1,0 +1,18 @@
+slug: mega-sena
+name: Mega-Sena
+provider: caixa
+provider_slug: megasena
+official_url: https://loterias.caixa.gov.br/Paginas/Mega-Sena.aspx
+numbers:
+  minimum: 1
+  maximum: 60
+  draw_size: 6
+  pick_size: 6
+  unique: true
+  order: ascending
+  digits: 2
+draws_per_contest: 1
+prize_tiers: [6, 5, 4]
+extras: []
+notes: >-
+  Seis dezenas entre 1 e 60. Premiação para 6, 5 e 4 acertos.

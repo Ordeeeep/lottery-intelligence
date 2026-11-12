@@ -1,0 +1,18 @@
+slug: lotofacil
+name: Lotofácil
+provider: caixa
+provider_slug: lotofacil
+official_url: https://loterias.caixa.gov.br/Paginas/Lotofacil.aspx
+numbers:
+  minimum: 1
+  maximum: 25
+  draw_size: 15
+  pick_size: 15
+  unique: true
+  order: ascending
+  digits: 2
+draws_per_contest: 1
+prize_tiers: [15, 14, 13, 12, 11]
+extras: []
+notes: >-
+  Quinze dezenas entre 1 e 25. Premiação de 11 a 15 acertos.

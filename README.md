@@ -1,0 +1,284 @@
+# Lottery Intelligence
+
+> Plataforma open source de análise estatística dos resultados históricos das loterias brasileiras.
+
+**Lottery Intelligence** coleta todo o histórico disponível das loterias da Caixa, armazena em banco
+de dados relacional, calcula estatísticas descritivas e permite explorar estratégias de composição
+de jogos — tudo com código auditável, testes automatizados e documentação explícita sobre o que os
+dados **não** podem dizer.
+
+---
+
+## ⚠️ Aviso importante (leia antes de qualquer coisa)
+
+Sorteios de loteria são **eventos aleatórios independentes**. Cada combinação válida tem exatamente
+a mesma probabilidade de ser sorteada, independentemente do que aconteceu antes.
+
+- Frequências históricas **descrevem o passado**, não preveem o próximo sorteio.
+- **Nenhuma** estratégia de geração de jogos aumenta a probabilidade matemática de ganhar em relação
+  a qualquer outra combinação válida do mesmo tamanho.
+- "Números atrasados" não estão "devendo" sair: a loteria não tem memória.
+- O projeto existe para **organizar dados e estudar estatística**, não para vender método milagroso.
+
+Modelos de Machine Learning neste repositório são tratados como **área experimental** e são sempre
+comparados a um baseline aleatório equivalente.
+
+---
+
+## Status do projeto
+
+| Etapa | Descrição | Status |
+| :---: | --- | :---: |
+| 1 | Planejamento da arquitetura | ✅ concluída |
+| 2 | Estrutura inicial do repositório | ✅ concluída |
+| 3 | Coleta histórica (backfill + atualização incremental) | ⏳ próxima |
+| 4 | Banco de dados (schema, repositórios, migrações) | ⏳ |
+| 5 | Análises estatísticas | ⏳ |
+| 6 | Gerador de jogos | ⏳ |
+| 7 | Dashboard (Streamlit + Plotly) | ⏳ |
+| 8 | Machine Learning experimental | ⏳ |
+| 9 | Automação (GitHub Actions de testes e atualização de dados) | ⏳ |
+| 10 | Documentação final e release `v1.0.0` | ⏳ |
+
+O que já funciona hoje:
+
+- Catálogo declarativo das 8 modalidades, validado com Pydantic (`config/lotteries/*.yaml`).
+- Objetos de domínio `LotterySpec` e `Draw` com validação de regras, datadas e sem I/O.
+- Configuração tipada por ambiente (`.env`), logging estruturado (console/JSON) e exceções de domínio.
+- CLI `lottery-intel` com `--version` e o comando `lotteries` (tabela ou JSON).
+- Suíte de testes (unitários + guardrails de repositório), Ruff, Mypy `strict` e CI no GitHub Actions.
+
+---
+
+## Loterias suportadas
+
+| Modalidade | Jogo do apostador | Dezenas sorteadas | Sorteios por concurso | Resultados possíveis | Apostas distintas |
+| --- | --- | :---: | :---: | ---: | ---: |
+| Mega-Sena | 6 de 60 | 6 | 1 | 50.063.860 | 50.063.860 |
+| Lotofácil | 15 de 25 | 15 | 1 | 3.268.760 | 3.268.760 |
+| Quina | 5 de 80 | 5 | 1 | 24.040.016 | 24.040.016 |
+| Lotomania | 50 de 100 | 20 | 1 | 535.983.370.403.809.682.970 | 100.891.344.545.564.193.334.812.497.256 |
+| Dupla Sena | 6 de 60 | 6 (×2) | 2 | 50.063.860 | 50.063.860 |
+| Timemania | 10 de 80 | 7 + Time do Coração | 1 | 3.176.716.400 | 1.646.492.110.120 |
+| Dia de Sorte | 7 de 31 | 7 + Mês da Sorte | 1 | 2.629.575 | 2.629.575 |
+| Super Sete | 1 dígito por coluna (7 colunas) | 7 (0–9 por coluna) | 1 | 10.000.000 | 10.000.000 |
+
+A arquitetura é orientada a dados: **adicionar uma modalidade é criar um arquivo YAML**, sem tocar
+em código Python. Regras, faixas de premiação e campos extras vivem no catálogo.
+
+---
+
+## Arquitetura em um parágrafo
+
+O código é dividido em camadas com direção única de dependência: `domain` (regras puras, sem I/O)
+← `collectors` / `database` (infraestrutura) ← `statistics` / `analytics` / `generators`
+(processamento) ← `app` (dashboard) e `cli`. Coleta nunca escreve no banco: devolve `Draw`
+validado; persistência é responsabilidade da camada `database`. Detalhes, decisões e ADRs em
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+```
+config/lotteries ──► domain.registry ──► domain.spec ◄── domain.draw
+                                              │
+        ┌─────────────────────────────────────┼──────────────────────────┐
+        ▼                                     ▼                          ▼
+   collectors ──► Draw                  statistics                  generators
+        │                                     │                          │
+        ▼                                     ▼                          ▼
+    database (PostgreSQL) ◄──────────── analytics ◄──────────────── tickets
+                                              │
+                                              ▼
+                                    app (Streamlit + Plotly)
+```
+
+## Stack
+
+Python 3.11+ · Pandas · NumPy · Pydantic v2 · SQLAlchemy 2 · PostgreSQL · Streamlit · Plotly ·
+Scikit-learn (extra `ml`) · Pytest · Ruff · Mypy · Docker · GitHub Actions.
+
+---
+
+## Instalação
+
+```bash
+git clone https://github.com/lottery-intelligence/lottery-intelligence.git
+cd lottery-intelligence
+
+python -m venv .venv
+source .venv/bin/activate           # Windows: .venv\Scripts\Activate.ps1
+
+pip install -e ".[dev,dashboard]"   # biblioteca + ferramentas de desenvolvimento + dashboard
+cp .env.example .env                # ajuste o LI_DATABASE_URL se necessário
+```
+
+Para rodar apenas os testes, sem banco de dados:
+
+```bash
+pip install -e ".[dev]"
+pytest
+```
+
+### Subindo o PostgreSQL com Docker
+
+```bash
+docker compose up -d db
+```
+
+O `docker-compose.yml` já cria o banco `lottery` com usuário `lottery`. O serviço do dashboard
+entra na Etapa 7 e o job de atualização de dados na Etapa 9.
+
+---
+
+## Uso
+
+```bash
+# Lista as modalidades do catálogo com regras e espaço amostral
+lottery-intel lotteries
+
+# Mesma informação em JSON (para scripts e pipelines)
+lottery-intel lotteries --json
+
+# Aponta para outro catálogo
+lottery-intel --config-dir ./config/lotteries lotteries
+```
+
+Em Python:
+
+```python
+from datetime import date
+
+from lottery_intelligence import Draw, get_spec
+
+spec = get_spec("mega-sena")
+draw = Draw(
+    lottery="mega-sena",
+    contest=3084,
+    draw_date=date(2026, 11, 10),
+    numbers=(6, 14, 22, 30, 31, 37),
+)
+draw.validate_against(spec)
+
+print(spec.format_numbers(draw.numbers))   # 06 - 14 - 22 - 30 - 31 - 37
+print(f"{spec.outcome_space:,}")           # 50,063,860
+```
+
+### Variáveis de ambiente
+
+Todas as configurações usam o prefixo `LI_`. Veja [.env.example](.env.example). As principais:
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `LI_DATABASE_URL` | `postgresql+psycopg://lottery:lottery@localhost:5432/lottery` | Conexão (aceita `sqlite` para desenvolvimento) |
+| `LI_CONFIG_DIR` | `./config/lotteries` | Catálogo de modalidades |
+| `LI_DATA_DIR` | `./data` | Dados brutos e processados |
+| `LI_LOG_LEVEL` | `INFO` | Nível de log |
+| `LI_LOG_FORMAT` | `console` | `console` ou `json` |
+| `LI_HTTP_MIN_INTERVAL` | `1.0` | Intervalo mínimo entre requisições (segundos) |
+
+---
+
+## Estrutura do repositório
+
+```
+lottery-intelligence/
+├── app/                      # Streamlit (dashboard) — Etapa 7
+│   ├── dashboard/
+│   └── components/
+├── config/lotteries/         # catálogo declarativo das modalidades (YAML)
+├── data/                     # raw/ e processed/ (fora do controle de versão)
+├── docs/                     # arquitetura, fontes de dados, roadmap, ADRs
+├── scripts/                  # utilitários operacionais (backfill, export)
+├── src/lottery_intelligence/
+│   ├── domain/               # spec, draw, registry  (sem I/O)
+│   ├── collectors/           # coleta e normalização  (Etapa 3)
+│   ├── database/             # engine, schema, repositórios  (Etapa 4)
+│   ├── statistics/           # estatística descritiva  (Etapa 5)
+│   ├── analytics/            # relatórios, comparações, backtesting  (Etapa 5)
+│   ├── generators/           # estratégias de geração  (Etapa 6)
+│   ├── models/               # ML experimental  (Etapa 8)
+│   ├── cli.py                # CLI `lottery-intel`
+│   ├── settings.py           # configuração tipada
+│   ├── logging.py            # logs estruturados
+│   └── exceptions.py         # hierarquia de erros
+├── tests/                    # pytest
+├── .github/workflows/        # CI
+├── Dockerfile
+├── docker-compose.yml
+├── pyproject.toml
+├── requirements.txt
+└── .env.example
+```
+
+---
+
+## Qualidade
+
+```bash
+pytest --cov=lottery_intelligence --cov-report=term-missing
+ruff check .
+ruff format --check .
+mypy
+```
+
+O CI roda tudo isso em Python 3.11 e 3.12 a cada push e pull request, além de construir a imagem
+Docker.
+
+---
+
+## Dados e fontes
+
+Os dados vêm da **API oficial de loterias da Caixa Econômica Federal**
+(`servicebus2.caixa.gov.br/portaldeloterias/api/...`), que expõe todos os concursos desde o início
+de cada modalidade. Super Sete é a exceção: o endpoint oficial não responde, então ela usa uma fonte
+espelho documentada, com atribuição.
+
+Formato de resposta, mapeamento de campos, estratégia de backfill, limites de cortesia e limitações
+conhecidas estão em [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
+
+> Este projeto **não** é afiliado à Caixa Econômica Federal. Os dados são públicos; a coleta respeita
+> limites de requisição e identifica-se por `User-Agent`.
+
+---
+
+## Roadmap
+
+O desenvolvimento é incremental, etapa por etapa, com testes ao fim de cada uma. O plano detalhado,
+incluindo critérios de aceite, está em [docs/ROADMAP.md](docs/ROADMAP.md).
+
+---
+
+## Contribuindo
+
+Contribuições são bem-vindas: correções, novas modalidades, análises, testes e melhorias de UI.
+Leia [CONTRIBUTING.md](CONTRIBUTING.md) antes de abrir um PR. Em especial:
+
+- novas modalidades entram como YAML em `config/lotteries/`, com teste;
+- toda análise precisa deixar claro que descreve o passado;
+- nada de promessa de previsão ou "método infalível" — PRs com esse enquadramento são recusados.
+
+---
+
+## Licença
+
+[MIT](LICENSE). Use, estude, modifique e compartilhe.
+
+---
+
+<details>
+<summary>English summary</summary>
+
+**Lottery Intelligence** is an open-source Python platform for the statistical analysis of Brazilian
+lottery history (Mega-Sena, Lotofácil, Quina, Lotomania, Dupla Sena, Timemania, Dia de Sorte and
+Super Sete). It collects official Caixa results, stores them in PostgreSQL, computes descriptive
+statistics and generates number combinations under configurable strategies.
+
+Lottery draws are independent random events: historical frequencies describe the past and do **not**
+predict future draws. No strategy implemented here improves the odds of winning compared to any
+other valid combination of the same size. The project is built for data exploration and statistical
+education, and it enforces that framing in its docs, UI and tests.
+
+Architecture: a pure `domain` layer (declarative YAML catalog validated by Pydantic), infrastructure
+layers (`collectors`, `database`), processing layers (`statistics`, `analytics`, `generators`), and
+an `app` presentation layer. Stack: Python 3.11+, Pandas, NumPy, Pydantic, SQLAlchemy, PostgreSQL,
+Streamlit, Plotly, Scikit-learn, Pytest, Docker, GitHub Actions. Licensed under MIT.
+
+</details>

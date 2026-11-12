@@ -1,0 +1,33 @@
+# =============================================================================
+# Lottery Intelligence - servicos de infraestrutura
+#
+#   docker compose up -d db        # PostgreSQL para desenvolvimento
+#   docker compose logs -f db
+#
+# O servico `dashboard` entra na Etapa 7 e o `updater` (cron) na Etapa 9.
+# =============================================================================
+name: lottery-intelligence
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-lottery}
+      POSTGRES_USER: ${POSTGRES_USER:-lottery}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lottery}
+      TZ: America/Sao_Paulo
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lottery} -d ${POSTGRES_DB:-lottery}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  pgdata:
+    name: lottery-intelligence-pgdata

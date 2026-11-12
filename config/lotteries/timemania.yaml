@@ -1,0 +1,22 @@
+slug: timemania
+name: Timemania
+provider: caixa
+provider_slug: timemania
+official_url: https://loterias.caixa.gov.br/Paginas/Timemania.aspx
+numbers:
+  minimum: 1
+  maximum: 80
+  draw_size: 7
+  pick_size: 10
+  unique: true
+  order: ascending
+  digits: 2
+draws_per_contest: 1
+prize_tiers: [7, 6, 5, 4, 3]
+extras:
+  - key: time_coracao
+    label: Time do Coração
+    kind: team
+notes: >-
+  Sete dezenas sorteadas entre 1 e 80; o jogador marca 10 e escolhe um time do
+  coração, sorteado à parte.

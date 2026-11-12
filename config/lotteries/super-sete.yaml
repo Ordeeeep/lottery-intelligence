@@ -1,0 +1,19 @@
+slug: super-sete
+name: Super Sete
+provider: caixa
+provider_slug: supersete
+official_url: https://loterias.caixa.gov.br/Paginas/Super-Sete.aspx
+numbers:
+  minimum: 0
+  maximum: 9
+  draw_size: 7
+  pick_size: 7
+  unique: false
+  order: column
+  digits: 1
+draws_per_contest: 1
+prize_tiers: [7, 6, 5, 4, 3]
+extras: []
+notes: >-
+  Sete colunas com um dígito de 0 a 9 cada. A posição importa: o dígito i
+  pertence à coluna i, e o mesmo dígito pode sair em colunas diferentes.

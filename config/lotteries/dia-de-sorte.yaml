@@ -1,0 +1,21 @@
+slug: dia-de-sorte
+name: Dia de Sorte
+provider: caixa
+provider_slug: diadesorte
+official_url: https://loterias.caixa.gov.br/Paginas/Dia-de-Sorte.aspx
+numbers:
+  minimum: 1
+  maximum: 31
+  draw_size: 7
+  pick_size: 7
+  unique: true
+  order: ascending
+  digits: 2
+draws_per_contest: 1
+prize_tiers: [7, 6, 5, 4]
+extras:
+  - key: mes_sorte
+    label: Mês da Sorte
+    kind: month
+notes: >-
+  Sete dezenas entre 1 e 31, mais o mês da sorte sorteado à parte.

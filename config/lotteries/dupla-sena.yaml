@@ -1,0 +1,19 @@
+slug: dupla-sena
+name: Dupla Sena
+provider: caixa
+provider_slug: duplasena
+official_url: https://loterias.caixa.gov.br/Paginas/Dupla-Sena.aspx
+numbers:
+  minimum: 1
+  maximum: 60
+  draw_size: 6
+  pick_size: 6
+  unique: true
+  order: ascending
+  digits: 2
+draws_per_contest: 2
+prize_tiers: [6, 5, 4, 3]
+extras: []
+notes: >-
+  Dois sorteios de seis dezenas entre 1 e 60 no mesmo concurso: draw_index 0 é o
+  primeiro sorteio e draw_index 1 é o segundo.

@@ -1,0 +1,115 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lottery-intelligence"
+version = "0.1.0"
+description = "Plataforma de analise estatistica de resultados historicos de loterias brasileiras"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Lottery Intelligence contributors" }]
+keywords = ["loteria", "lottery", "estatistica", "data-science", "mega-sena", "open-source"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+    "Typing :: Typed",
+]
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "PyYAML>=6.0.1",
+    "requests>=2.31",
+    "SQLAlchemy>=2.0.30",
+    "psycopg[binary]>=3.1.18",
+]
+
+[project.optional-dependencies]
+dashboard = ["plotly>=5.22", "streamlit>=1.36"]
+ml = ["scikit-learn>=1.4"]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "ruff>=0.5",
+    "mypy>=1.10",
+    "types-PyYAML>=6.0",
+    "pandas-stubs>=2.2",
+    "pre-commit>=3.7",
+]
+all = ["lottery-intelligence[dashboard,ml]"]
+
+[project.scripts]
+lottery-intel = "lottery_intelligence.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/lottery-intelligence/lottery-intelligence"
+Documentation = "https://github.com/lottery-intelligence/lottery-intelligence/tree/main/docs"
+Issues = "https://github.com/lottery-intelligence/lottery-intelligence/issues"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["lottery_intelligence*"]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra --strict-markers --strict-config"
+markers = [
+    "integration: needs a database or other external resource",
+    "network: performs real HTTP requests",
+]
+
+[tool.coverage.run]
+source = ["lottery_intelligence"]
+branch = true
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "if __name__ == .__main__.:",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = [".venv", "data", "build", "dist"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "SIM", "C4", "RET", "ARG", "PTH", "RUF", "PERF"]
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["ARG001"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["lottery_intelligence"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+python_version = "3.11"
+files = ["src"]
+strict = true
+warn_unreachable = true
+show_error_codes = true
+
+[[tool.mypy.overrides]]
+module = ["yaml", "yaml.*"]
+ignore_missing_imports = true

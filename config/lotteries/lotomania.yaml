@@ -1,0 +1,19 @@
+slug: lotomania
+name: Lotomania
+provider: caixa
+provider_slug: lotomania
+official_url: https://loterias.caixa.gov.br/Paginas/Lotomania.aspx
+numbers:
+  minimum: 0
+  maximum: 99
+  draw_size: 20
+  pick_size: 50
+  unique: true
+  order: ascending
+  digits: 2
+draws_per_contest: 1
+prize_tiers: [20, 19, 18, 17, 16, 15, 0]
+extras: []
+notes: >-
+  Vinte dezenas sorteadas entre 0 e 99; o jogador marca 50. Premiação de 15 a 20
+  acertos e também para 0 acertos.
