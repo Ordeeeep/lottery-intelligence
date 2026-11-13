@@ -105,8 +105,12 @@ Cuidados obrigatórios com essa fonte:
   inteira do pipeline;
 - a origem fica registrada no banco (`provider = loteriascaixa-api`), nunca mascarada como Caixa.
 
-**TODO (Etapa 3):** investigar o endpoint usado pelo próprio site da Caixa para Super Sete e, se ele
-for estável, promover a fonte oficial e rebaixar o espelho para fallback.
+**Status na Etapa 3:** o catálogo declara `provider: loteriascaixa-api` para Super Sete, então a
+coleta usa o espelho automaticamente, enquanto as outras sete modalidades seguem na fonte oficial. A
+troca de volta é uma linha do YAML (`provider: caixa`), assim que o endpoint oficial responder.
+
+**Aberto:** investigar qual serviço o próprio site da Caixa usa para Super Sete. Se for estável,
+promover a fonte oficial e rebaixar o espelho para fallback.
 
 ---
 
@@ -125,12 +129,15 @@ noturno, não no CI de pull request.
 
 ### Atualização incremental
 
-1. `MAX(contest)` por modalidade no banco.
+1. `MAX(contest)` por modalidade no banco (hoje: no store NDJSON; a Etapa 4 troca a fonte da verdade).
 2. Consultar o "*latest*" da fonte.
 3. Se `latest > max(contest)`, coletar a janela `(max+1 ..= latest)`.
 4. Tolerar lacunas: concursos ausentes na fonte não interrompem a janela; ficam registrados.
 5. Se `latest < max(contest)`, **não** apagar nada: registrar divergência e seguir (a fonte pode
    republicar resultados).
+
+`--limit N` processa no máximo N concursos da janela, o que permite testar a coleta em segundos.
+`--force` refaz do concurso 1 ignorando o store **e** o arquivo de payload bruto.
 
 ### Cortesia com a fonte
 

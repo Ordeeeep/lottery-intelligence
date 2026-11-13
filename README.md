@@ -31,8 +31,8 @@ comparados a um baseline aleatório equivalente.
 | :---: | --- | :---: |
 | 1 | Planejamento da arquitetura | ✅ concluída |
 | 2 | Estrutura inicial do repositório | ✅ concluída |
-| 3 | Coleta histórica (backfill + atualização incremental) | ⏳ próxima |
-| 4 | Banco de dados (schema, repositórios, migrações) | ⏳ |
+| 3 | Coleta histórica (backfill + atualização incremental) | ✅ concluída |
+| 4 | Banco de dados (schema, repositórios, migrações) | ⏳ próxima |
 | 5 | Análises estatísticas | ⏳ |
 | 6 | Gerador de jogos | ⏳ |
 | 7 | Dashboard (Streamlit + Plotly) | ⏳ |
@@ -44,9 +44,14 @@ O que já funciona hoje:
 
 - Catálogo declarativo das 8 modalidades, validado com Pydantic (`config/lotteries/*.yaml`).
 - Objetos de domínio `LotterySpec` e `Draw` com validação de regras, datadas e sem I/O.
+- **Coleta real** das 8 modalidades: cliente HTTP com retry exponencial, jitter, rate limiting e
+  logging estruturado; normalização validada contra payloads reais de cada fonte.
+- **Backfill retomável e atualização incremental** via CLI, com payload bruto arquivado por concurso
+  e store idempotente (rodar duas vezes não duplica nada).
 - Configuração tipada por ambiente (`.env`), logging estruturado (console/JSON) e exceções de domínio.
-- CLI `lottery-intel` com `--version` e o comando `lotteries` (tabela ou JSON).
-- Suíte de testes (unitários + guardrails de repositório), Ruff, Mypy `strict` e CI no GitHub Actions.
+- CLI `lottery-intel` com `--version`, `lotteries` (tabela/JSON) e `collect`.
+- Suíte de testes (unitários + guardrails de repositório + testes de rede opt-in), Ruff, Mypy
+  `strict` e CI no GitHub Actions.
 
 ---
 
@@ -141,6 +146,36 @@ lottery-intel lotteries --json
 lottery-intel --config-dir ./config/lotteries lotteries
 ```
 
+### Coletar resultados
+
+```bash
+# Teste rápido: 5 concursos de uma modalidade, sem gravar nada
+lottery-intel collect --lottery quina --limit 5 --dry-run
+
+# Backfill histórico completo de uma modalidade (retomável)
+lottery-intel collect --lottery mega-sena --full
+
+# Atualização incremental de todas as modalidades (só o que falta)
+lottery-intel collect --all
+
+# Relatório em JSON
+lottery-intel collect --lottery mega-sena --limit 2 --json
+```
+
+Como funciona:
+
+- **Incremental (padrão)**: consulta o último concurso publicado e coleta apenas a partir do próximo
+  concurso ausente do store. Interromper e rodar de novo retoma de onde parou.
+- **`--full`**: começa do concurso 1. **`--force`**: refaz do concurso 1 ignorando o que já existe.
+- **`--limit N`**: processa no máximo N concursos — útil para testar sem baixar 3.000.
+- Cada payload bruto é salvo em `data/raw/<provider>/<lottery>/<contest>.json` **antes** de ser
+  interpretado; processar de novo esse concurso não faz nova requisição.
+- Os jogos normalizados vão para `data/processed/<lottery>.ndjson`, com upsert idempotente por
+  `(lottery, contest, draw_index)`.
+
+Custo aproximado do backfill completo das 8 modalidades: **~24.800 requisições** a 1 req/s (cerca de
+7 horas). Para uma modalidade só, Mega-Sena são ~3.100 concursos (~50 minutos).
+
 Em Python:
 
 ```python
@@ -157,8 +192,8 @@ draw = Draw(
 )
 draw.validate_against(spec)
 
-print(spec.format_numbers(draw.numbers))   # 06 - 14 - 22 - 30 - 31 - 37
-print(f"{spec.outcome_space:,}")           # 50,063,860
+print(spec.format_numbers(draw.numbers))  # 06 - 14 - 22 - 30 - 31 - 37
+print(f"{spec.outcome_space:,}")  # 50,063,860
 ```
 
 ### Variáveis de ambiente
@@ -189,7 +224,7 @@ lottery-intelligence/
 ├── scripts/                  # utilitários operacionais (backfill, export)
 ├── src/lottery_intelligence/
 │   ├── domain/               # spec, draw, registry  (sem I/O)
-│   ├── collectors/           # coleta e normalização  (Etapa 3)
+│   ├── collectors/           # coleta, normalização e orquestração
 │   ├── database/             # engine, schema, repositórios  (Etapa 4)
 │   ├── statistics/           # estatística descritiva  (Etapa 5)
 │   ├── analytics/            # relatórios, comparações, backtesting  (Etapa 5)

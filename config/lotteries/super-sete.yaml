@@ -1,6 +1,6 @@
 slug: super-sete
 name: Super Sete
-provider: caixa
+provider: loteriascaixa-api
 provider_slug: supersete
 official_url: https://loterias.caixa.gov.br/Paginas/Super-Sete.aspx
 numbers:
@@ -17,3 +17,5 @@ extras: []
 notes: >-
   Sete colunas com um dígito de 0 a 9 cada. A posição importa: o dígito i
   pertence à coluna i, e o mesmo dígito pode sair em colunas diferentes.
+  O endpoint oficial da Caixa responde HTTP 500 para esta modalidade, por isso
+  a coleta usa o espelho comunitário loteriascaixa-api (ver ADR 0003).

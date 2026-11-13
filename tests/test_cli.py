@@ -59,3 +59,44 @@ def test_json_log_format_option(capsys: pytest.CaptureFixture[str], tmp_path: Pa
         encoding="utf-8",
     )
     assert main(["--config-dir", str(config_dir), "--log-format", "json", "lotteries"]) == 0
+
+
+def test_collect_requires_a_target(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["collect"]) == 2
+    assert "--lottery" in capsys.readouterr().err
+
+
+def test_collect_rejects_unknown_lottery(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["collect", "--lottery", "loteria-inexistente"]) == 1
+    assert "Unknown lottery" in capsys.readouterr().err
+
+
+def test_collect_parser_accepts_options() -> None:
+    args = build_parser().parse_args(
+        [
+            "collect",
+            "--lottery",
+            "mega-sena",
+            "--lottery",
+            "quina",
+            "--full",
+            "--limit",
+            "5",
+            "--force",
+            "--dry-run",
+            "--json",
+        ]
+    )
+    assert args.lotteries == ["mega-sena", "quina"]
+    assert args.full is True
+    assert args.limit == 5
+    assert args.force is True
+    assert args.dry_run is True
+    assert args.json is True
+
+
+def test_collect_parser_all_flag() -> None:
+    args = build_parser().parse_args(["collect", "--all"])
+    assert args.all is True
+    assert args.lotteries is None
+    assert args.full is False

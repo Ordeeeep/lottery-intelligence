@@ -68,8 +68,10 @@ def test_public_api_exports_are_importable() -> None:
         assert getattr(lottery_intelligence, name) is not None
 
 
-def test_data_directories_are_placeholders_only() -> None:
+def test_data_directories_are_gitignored() -> None:
     root: Path = project_root()
-    for directory in (root / "data" / "raw", root / "data" / "processed"):
-        entries = [entry.name for entry in directory.iterdir()]
-        assert set(entries) <= {".gitkeep"}, f"{directory} must stay empty in git"
+    ignored = (root / ".gitignore").read_text(encoding="utf-8")
+    assert "data/raw/*" in ignored, "raw payloads must never be versioned"
+    assert "data/processed/*" in ignored, "derived datasets must never be versioned"
+    assert (root / "data" / "raw").is_dir()
+    assert (root / "data" / "processed").is_dir()

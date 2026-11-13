@@ -82,8 +82,9 @@ catálogo YAML ──► Collector (HTTP, retry, rate-limit) ──► payload b
                      DrawRepository.upsert(draws)  ──► PostgreSQL
 ```
 
-- O payload bruto é arquivado **antes** da normalização (`data/raw/<lottery>/<contest>.json`), o que
-  permite reprocessar sem bater na fonte novamente.
+- O payload bruto é arquivado **antes** da normalização
+  (`data/raw/<provider>/<lottery>/<contest>.json`), o que permite reprocessar sem bater na fonte
+  novamente.
 - A normalização é determinística: mesma entrada ⇒ mesmo `Draw`.
 - O upsert usa a chave natural `(lottery, contest, draw_index)`, então repetir uma carga não duplica
   registros nem altera dados já corretos (apenas atualiza `collected_at` e a origem).

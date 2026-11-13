@@ -50,27 +50,39 @@ Legenda: ✅ concluída · 🔄 em andamento · ⏳ pendente
 
 ---
 
-## Etapa 3 — Coleta histórica ⏳
+## Etapa 3 — Coleta histórica ✅
 
 **Entregáveis**
 
-- `collectors/http.py`: cliente com timeout, retry exponencial, jitter, rate-limit e `User-Agent`.
+- `collectors/http.py`: cliente com timeout, retry exponencial, jitter, `Retry-After`, rate-limit e
+  `User-Agent` identificado.
+- `collectors/base.py`: protocolo `Collector`, decodificação de payload (UTF-8 → Latin-1) e fábrica
+  que escolhe o adaptador pelo `provider` do catálogo.
 - `collectors/caixa.py`: backfill e incremental para as 7 modalidades oficiais.
 - `collectors/mirror.py`: adaptador Super Sete, com degradação isolada.
-- `collectors/normalizer.py`: payload → `Draw` (incluindo Dupla Sena e campos extras).
-- `collectors/service.py`: orquestração, retomada e relatório de execução.
-- CLI `lottery-intel collect --lottery <slug> [--full|--incremental] [--dry-run]`.
-- Payloads brutos em `data/raw/`.
+- `collectors/normalizer.py`: payload → `Draw` (Dupla Sena com dois sorteios, Time do Coração, Mês da
+  Sorte, Super Sete posicional).
+- `collectors/raw_store.py`: arquivo imutável do payload bruto por concurso.
+- `collectors/sinks.py`: contrato `DrawSink` + `JsonlDrawSink` idempotente (a Etapa 4 troca por
+  repositório de banco sem mudar o serviço).
+- `collectors/service.py`: orquestração, retomada, janela limitada, `dry-run` e relatório por
+  execução.
+- CLI `lottery-intel collect [--lottery SLUG | --all] [--full] [--limit N] [--force] [--dry-run]`.
 
 **Critérios de aceite**
 
-- Backfill do concurso 1 ao último para as 8 modalidades, com retomada após interrupção.
-- Zero duplicatas; segunda execução não insere nada.
-- Payload inválido é registrado e não interrompe o lote.
-- Reprocessar a partir de `data/raw/` não faz requisição.
+- ✅ Backfill do concurso 1 ao último, com retomada após interrupção (verificado: interrompido no
+  concurso 268 e retomado no 269).
+- ✅ Zero duplicatas; segunda execução não insere nada.
+- ✅ Payload inválido é registrado como falha e não interrompe o lote.
+- ✅ Reprocessar a partir de `data/raw/` não faz requisição.
+- ✅ Modalidade com fonte fora do ar falha isoladamente, sem derrubar as demais.
 
-**Testes:** normalização com fixtures reais (uma por modalidade), cliente HTTP com respostas
-mockadas, testes `network` opt-in de contrato.
+**Testes:** fixtures reais de payload (uma por modalidade, capturadas em 12/11/2026), 40+ testes de
+HTTP/normalização/coleta/serviço com dublês, e 3 testes de contrato `network` opt-in.
+
+**Pendência conhecida:** promover Super Sete de volta à fonte oficial quando o endpoint da Caixa
+voltar a responder (hoje retorna HTTP 500) — é trocar uma linha do YAML.
 
 ---
 

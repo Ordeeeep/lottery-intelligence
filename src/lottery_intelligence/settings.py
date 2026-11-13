@@ -14,6 +14,7 @@ from typing import Literal
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from . import __version__
 from .domain.registry import project_root
 
 LogFormat = Literal["console", "json"]
@@ -55,7 +56,8 @@ class Settings(BaseSettings):
     http_backoff: float = Field(default=1.5, gt=0)
     http_min_interval: float = Field(default=1.0, ge=0)
     http_user_agent: str = (
-        "lottery-intelligence/0.1.0 (+https://github.com/lottery-intelligence/lottery-intelligence)"
+        f"lottery-intelligence/{__version__} "
+        "(+https://github.com/lottery-intelligence/lottery-intelligence)"
     )
 
     @field_validator("log_level")
