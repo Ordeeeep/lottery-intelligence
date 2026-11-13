@@ -116,7 +116,7 @@ jobs:
           python scripts/export_draws.py --lottery "${{ matrix.lottery }}"
 
       - name: Guardar snapshot
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: snapshot-${{ matrix.lottery }}
           path: |
@@ -142,7 +142,7 @@ jobs:
         run: python scripts/render_status.py --input snapshots --output docs/data-status.md
 
       - name: Publicar artefato agregado
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lottery-snapshots
           path: snapshots/*.ndjson
