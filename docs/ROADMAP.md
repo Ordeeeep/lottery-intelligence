@@ -229,21 +229,40 @@ jogos, avaliação de acertos (incluindo posicional) e store de bilhetes. Total:
 
 ---
 
-## Etapa 8 — Machine Learning experimental ⏳
+## Etapa 8 — Machine Learning experimental ✅
 
 **Entregáveis**
 
-- `models/datasets.py` (features só com passado), `baselines.py`, `experiments.py`.
-- Validação temporal *walk-forward*, backtesting e comparação com baseline aleatório.
-- Relatório de experimentos versionado.
+- `models/datasets.py`: `HistoryView` com matrizes cumulativas (contagens, última aparição) que
+  descrevem o concurso `t` **sem ler** o concurso `t`.
+- `models/baselines.py`: `random` (referência), `frequency`, `recent` (últimos 50), `cold` (controle).
+- `models/logistic.py`: regressão logística por dezena, com fallback uniforme quando o treino tem
+  uma única classe.
+- `models/experiments.py`: walk-forward, momentos hipergeométricos (ou binomiais, em loterias
+  posicionais), z-score, p-valor e veredito.
+- CLI `lottery-intel ml --lottery <slug> [--models ...] [--test-draws N] [--json]`.
 
 **Critérios de aceite**
 
-- Nenhum vazamento de dados: teste automatizado que falha se uma feature usar `t` ou posterior.
-- Toda métrica acompanha o baseline aleatório equivalente.
-- Documentação afirma explicitamente que resultados são descritivos.
+- ✅ Nenhum vazamento: teste compara as features do mesmo concurso com e sem sorteios futuros e
+  exige igualdade; o conjunto de treino exclui o alvo.
+- ✅ Toda métrica acompanha o baseline aleatório (mesmo `expected_hits` para todos os modelos).
+- ✅ O maquinário **detecta sinal quando ele existe**: num histórico sintético em que 1-2-3 saem
+  sempre, `frequency` e `logistic` são flagrados como "acima do esperado" (teste automatizado).
+- ✅ Em dados reais, nenhum modelo se destaca — resultado esperado e documentado.
 
-**Testes:** teste de vazamento, reprodutibilidade com semente, sanidade estatística dos baselines.
+**Validação real (Mega-Sena, 200 concursos, 100 previstas)**
+
+| Modelo | Acertos médios | Esperado | z | p | Veredito |
+| --- | --- | --- | --- | --- | --- |
+| random | 0,65 | 0,60 | +0,71 | 0,477 | compatível com o acaso |
+| frequency | 0,61 | 0,60 | +0,14 | 0,887 | compatível com o acaso |
+| recent | 0,60 | 0,60 | -0,00 | 1,000 | compatível com o acaso |
+| cold | 0,68 | 0,60 | +1,14 | 0,255 | compatível com o acaso |
+| logistic | 0,64 | 0,60 | +0,57 | 0,569 | compatível com o acaso |
+
+**Testes:** 37 novos testes (features, guardrail de vazamento, baselines, sinal sintético, comparação
+e CLI), totalizando 337 na suíte padrão.
 
 ---
 

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lottery-intelligence"
-version = "0.6.0"
+version = "0.7.0"
 description = "Plataforma de analise estatistica de resultados historicos de loterias brasileiras"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -101,6 +101,8 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 "src/lottery_intelligence/generators/strategies.py" = ["ARG002"]
 # Every view shares the same render(spec, frame, report) signature.
 "app/dashboard/views/*.py" = ["ARG001"]
+# Models implement a fixed fit/predict interface; some arguments are unused by design.
+"src/lottery_intelligence/models/baselines.py" = ["ARG002"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["lottery_intelligence"]
@@ -116,5 +118,5 @@ warn_unreachable = true
 show_error_codes = true
 
 [[tool.mypy.overrides]]
-module = ["yaml", "yaml.*"]
+module = ["yaml", "yaml.*", "sklearn", "sklearn.*"]
 ignore_missing_imports = true

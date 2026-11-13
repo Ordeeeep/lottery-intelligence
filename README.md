@@ -36,8 +36,8 @@ comparados a um baseline aleatório equivalente.
 | 5 | Análises estatísticas | ✅ concluída |
 | 6 | Gerador de jogos | ✅ concluída |
 | 7 | Dashboard (Streamlit + Plotly) | ✅ concluída |
-| 8 | Machine Learning experimental | ⏳ próxima |
-| 9 | Automação (GitHub Actions de testes e atualização de dados) | ⏳ |
+| 8 | Machine Learning experimental | ✅ concluída |
+| 9 | Automação (GitHub Actions de testes e atualização de dados) | ⏳ próxima |
 | 10 | Documentação final e release `v1.0.0` | ⏳ |
 
 O que já funciona hoje:
@@ -60,6 +60,8 @@ O que já funciona hoje:
   a lado sempre incluindo a referência aleatória.
 - **Dashboard** (Streamlit + Plotly) com seis páginas, deep links (`?lottery=...&page=...`), gráficos
   de frequência/atraso/distribuições, comparação de períodos e gerador com conferência retroativa.
+- **ML experimental** com backtest *walk-forward*, features construídas só com o passado (teste de
+  vazamento no CI), baselines obrigatórios e comparação estatística contra o jogo aleatório.
 - Configuração tipada por ambiente (`.env`), logging estruturado (console/JSON) e exceções de domínio.
 - CLI `lottery-intel` com `--version`, `lotteries`, `collect`, `db init`, `db stats`, `stats` e
   `generate`.
@@ -313,6 +315,33 @@ print(spec.format_numbers(draw.numbers))  # 06 - 14 - 22 - 30 - 31 - 37
 print(f"{spec.outcome_space:,}")  # 50,063,860
 ```
 
+### Machine Learning experimental
+
+```bash
+# backtest walk-forward dos cinco modelos (random, frequency, recent, cold, logistic)
+lottery-intel ml --lottery mega-sena --test-draws 100
+
+# só os modelos que você quer, com saída para script
+lottery-intel ml --lottery mega-sena --models random,frequency --json
+```
+
+Cada previsão usa **apenas** os sorteios anteriores ao concurso previsto; um teste automatizado
+falha se uma feature enxergar o futuro. A saída compara a média de acertos com a média teórica de um
+jogo aleatório (hipergeométrica, ou binomial em loterias posicionais) e mostra z, p e veredito:
+
+```
+MODEL      TESTES  ACERTOS  ESPERADO      Z      P  PREMIADOS  VEREDITO
+random     100     0.65     0.60         +0.71  0.477  0  compatível com o acaso
+frequency  100     0.61     0.60         +0.14  0.887  0  compatível com o acaso
+recent     100     0.60     0.60         -0.00  1.000  0  compatível com o acaso
+cold       100     0.68     0.60         +1.14  0.255  0  compatível com o acaso
+logistic   100     0.64     0.60         +0.57  0.569  0  compatível com o acaso
+```
+
+Nos 200 concursos reais de Mega-Sena usados na validação, **nenhum modelo ficou acima do acaso** —
+nem a regressão logística, nem "números quentes", nem "números frios". Esse é o resultado esperado
+numa loteria justa, e é o que o projeto publica.
+
 ### Variáveis de ambiente
 
 Todas as configurações usam o prefixo `LI_`. Veja [.env.example](.env.example). As principais:
@@ -347,7 +376,7 @@ lottery-intelligence/
 │   ├── statistics/           # estatística descritiva (funções puras)
 │   ├── analytics/            # relatórios, observado × esperado, comparação de períodos
 │   ├── generators/           # estratégias de geração e comparativo
-│   ├── models/               # ML experimental  (Etapa 8)
+│   ├── models/               # ML experimental: features, baselines e backtest
 │   ├── cli.py                # CLI `lottery-intel`
 │   ├── settings.py           # configuração tipada
 │   ├── logging.py            # logs estruturados

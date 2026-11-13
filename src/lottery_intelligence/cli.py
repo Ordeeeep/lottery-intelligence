@@ -38,6 +38,17 @@ from .generators.strategies import (
     strategy_descriptions,
 )
 from .logging import configure_logging, get_logger
+from .models.datasets import HistoryView
+from .models.experiments import (
+    ALPHA,
+    DEFAULT_REFIT_EVERY,
+    DEFAULT_SEED,
+    DEFAULT_TEST_DRAWS,
+    DEFAULT_TRAIN_WINDOW,
+    build_model,
+    compare_models,
+    model_registry,
+)
 from .settings import get_settings
 from .statistics.frames import draw_frame
 from .statistics.frequencies import frequency_table
@@ -72,6 +83,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_db_parser(subparsers)
     _add_stats_parser(subparsers)
     _add_generate_parser(subparsers)
+    _add_ml_parser(subparsers)
     return parser
 
 
@@ -193,6 +205,36 @@ def _add_generate_parser(subparsers: argparse._SubParsersAction[argparse.Argumen
     parser.add_argument("--exclude", default=None, metavar="N,N,...", help="numbers to avoid")
     parser.add_argument("--json", action="store_true", help="emit machine-readable JSON")
     parser.set_defaults(handler=_handle_generate)
+
+
+def _add_ml_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    parser = subparsers.add_parser(
+        "ml",
+        help="experimental: walk-forward backtesting against the random baseline",
+        description=(
+            "Predict each of the last N draws using only the draws before it, then compare "
+            "the mean hits against the theoretical random baseline. This is an experiment "
+            "about whether a pattern exists -- not a predictor."
+        ),
+        epilog="Modelos: " + ", ".join(model_registry()),
+    )
+    parser.add_argument("--lottery", required=True, metavar="SLUG", help="e.g. mega-sena")
+    parser.add_argument(
+        "--models",
+        default=None,
+        metavar="A,B",
+        help="comma-separated models (default: all)",
+    )
+    parser.add_argument("--test-draws", type=int, default=None, help="how many draws to predict")
+    parser.add_argument(
+        "--train-window", type=int, default=DEFAULT_TRAIN_WINDOW, help="training draws per refit"
+    )
+    parser.add_argument(
+        "--refit-every", type=int, default=DEFAULT_REFIT_EVERY, help="refit every N predictions"
+    )
+    parser.add_argument("--seed", type=int, default=DEFAULT_SEED, help="seed for the baseline")
+    parser.add_argument("--json", action="store_true", help="emit machine-readable JSON")
+    parser.set_defaults(handler=_handle_ml)
 
 
 def _handle_lotteries(args: argparse.Namespace) -> int:
@@ -389,6 +431,50 @@ def _load_frequencies(spec: LotterySpec, settings: Any) -> dict[int, int] | None
         return None
     table = frequency_table(draw_frame(draws), spec)
     return {int(row["number"]): int(row["count"]) for row in table.to_dict("records")}
+
+
+def _handle_ml(args: argparse.Namespace) -> int:
+    catalog = load_catalog(args.config_dir)
+    if args.lottery not in catalog:
+        raise UnknownLotteryError(args.lottery, tuple(catalog))
+    spec = catalog[args.lottery]
+    settings = get_settings()
+
+    database = Database.from_settings(settings)
+    try:
+        draws = database.repository().list_draws(spec.slug, newest_first=False)
+    finally:
+        database.dispose()
+
+    if not draws:
+        print(
+            f"error: nenhum sorteio de {spec.slug} no banco; rode "
+            f"'lottery-intel collect --lottery {spec.slug} --sink database'",
+            file=sys.stderr,
+        )
+        return 1
+
+    view = HistoryView.from_frame(draw_frame(draws), spec)
+    names = (
+        [name.strip() for name in args.models.split(",") if name.strip()]
+        if args.models
+        else list(model_registry())
+    )
+    models = [build_model(name) for name in names]
+    table, results = compare_models(
+        view,
+        models,
+        test_draws=args.test_draws if args.test_draws is not None else DEFAULT_TEST_DRAWS,
+        train_window=args.train_window,
+        refit_every=args.refit_every,
+        seed=args.seed,
+    )
+
+    if args.json:
+        print(json.dumps([results[name].as_dict() for name in names], ensure_ascii=False, indent=2))
+        return 0
+    print(_render_backtest(table))
+    return 0
 
 
 def _failure_summary(report: CollectionReport) -> str | None:
@@ -682,6 +768,39 @@ def _comparison_records(table: Any) -> list[dict[str, Any]]:
         }
         for record in table.to_dict("records")
     ]
+
+
+def _render_backtest(table: Any) -> str:
+    rows = [
+        (
+            str(record["model"]),
+            str(int(record["test_draws"])),
+            f"{float(record['mean_hits']):.2f}",
+            f"{float(record['expected_hits']):.2f}",
+            f"{float(record['z_score']):+.2f}",
+            f"{float(record['p_value']):.3f}",
+            str(int(record["prize_hits"])),
+            str(record["verdict"]),
+        )
+        for record in table.to_dict("records")
+    ]
+    widths = [max(len(row[index]) for row in rows) for index in range(len(rows[0]))]
+    headers = ("MODEL", "TESTES", "ACERTOS", "ESPERADO", "Z", "P", "PREMIADOS", "VEREDITO")
+    left = frozenset({0, 7})
+    header = _format_row(headers, widths, left)
+    lines = [header, "-" * len(header), *(_format_row(row, widths, left) for row in rows)]
+    expected_false = len(rows) * ALPHA
+    lines.extend(
+        [
+            "",
+            "ACERTOS = média de dezenas certas por jogo · ESPERADO = média de um jogo aleatório.",
+            "Walk-forward: cada previsão usa só os sorteios anteriores (teste de vazamento no CI).",
+            f"Com {len(rows)} modelos e alfa={ALPHA:g}, ~{expected_false:.2f} resultado(s) "
+            "'acima do esperado' apareceriam por azar.",
+            "Nada aqui prevê sorteios: 'acima do esperado' é hipótese a investigar, não vantagem.",
+        ]
+    )
+    return "\n".join(lines)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

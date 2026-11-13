@@ -1,20 +1,65 @@
 """Experimental machine learning area.
 
-Planned modules (Etapa 8):
+Public API:
 
-* ``datasets.py`` -- feature construction from draws *up to time t* only.
-* ``baselines.py`` -- uniform random and frequency-based reference models.
-* ``experiments.py`` -- walk-forward (expanding window) validation, metrics and
-  comparison against the random baseline.
-* ``registry.py`` -- experiment metadata so results are reproducible.
+* :class:`~lottery_intelligence.models.datasets.HistoryView` -- features for draw
+  ``t`` built strictly from draws ``< t``.
+* Baselines in :mod:`~lottery_intelligence.models.baselines` (random, frequency,
+  recent, cold) and the optional logistic model in
+  :mod:`~lottery_intelligence.models.logistic`.
+* :func:`~lottery_intelligence.models.experiments.run_backtest` and
+  :func:`~lottery_intelligence.models.experiments.compare_models` -- walk-forward
+  evaluation with a proper statistical comparison against the random reference.
 
 Guardrails enforced by design and by tests:
 
-1. Features for contest ``t`` may only use draws strictly before ``t``.
-2. Every experiment reports a random baseline computed on the same splits.
-3. Results are reported as descriptive, never as predictive claims.
+1. Features for contest ``t`` use only draws strictly before ``t``.
+2. Every experiment reports the theoretical baseline of a random ticket.
+3. Results are descriptive: a model that looks good here has not been shown to
+   predict anything, and the report says so.
 """
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from .baselines import (
+    ColdModel,
+    FrequencyModel,
+    RandomModel,
+    RankingModel,
+    RecentModel,
+    TicketModel,
+    baseline_models,
+)
+from .datasets import FEATURE_COLUMNS, HistoryView, feature_names
+from .experiments import (
+    ALPHA,
+    BacktestResult,
+    baseline_moments,
+    build_model,
+    compare_models,
+    model_registry,
+    run_backtest,
+)
+from .logistic import LogisticModel, build_logistic_model
+
+__all__ = [
+    "ALPHA",
+    "FEATURE_COLUMNS",
+    "BacktestResult",
+    "ColdModel",
+    "FrequencyModel",
+    "HistoryView",
+    "LogisticModel",
+    "RandomModel",
+    "RankingModel",
+    "RecentModel",
+    "TicketModel",
+    "baseline_models",
+    "baseline_moments",
+    "build_logistic_model",
+    "build_model",
+    "compare_models",
+    "feature_names",
+    "model_registry",
+    "run_backtest",
+]
