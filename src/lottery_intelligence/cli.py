@@ -6,6 +6,7 @@ import argparse
 import json
 import sys
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -13,7 +14,11 @@ from . import __version__
 from .collectors.http import HttpClient
 from .collectors.raw_store import RawStore
 from .collectors.service import CollectionReport, CollectionService, Failure
-from .collectors.sinks import JsonlDrawSink
+from .collectors.sinks import DrawSink, JsonlDrawSink
+from .database.engine import Database
+from .database.migrations import upgrade_database
+from .database.repositories import DrawRepository, LotteryStats
+from .database.sinks import DatabaseSink
 from .domain.registry import load_catalog
 from .domain.spec import LotterySpec
 from .exceptions import LotteryIntelligenceError, UnknownLotteryError
@@ -46,6 +51,7 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", required=True)
     _add_lotteries_parser(subparsers)
     _add_collect_parser(subparsers)
+    _add_db_parser(subparsers)
     return parser
 
 
@@ -80,8 +86,29 @@ def _add_collect_parser(subparsers: argparse._SubParsersAction[argparse.Argument
     parser.add_argument("--limit", type=int, default=None, help="maximum contests per lottery")
     parser.add_argument("--force", action="store_true", help="refetch contests already stored")
     parser.add_argument("--dry-run", action="store_true", help="plan only, store nothing")
+    parser.add_argument(
+        "--sink",
+        choices=("files", "database"),
+        default="files",
+        help=(
+            "where to store results: files (NDJSON under data/processed) "
+            "or database (LI_DATABASE_URL)"
+        ),
+    )
     parser.add_argument("--json", action="store_true", help="emit machine-readable report")
     parser.set_defaults(handler=_handle_collect)
+
+
+def _add_db_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    parser = subparsers.add_parser("db", help="inspect or initialize the analytical database")
+    db_subparsers = parser.add_subparsers(dest="db_command", required=True)
+
+    init = db_subparsers.add_parser("init", help="create the schema if it does not exist")
+    init.set_defaults(handler=_handle_db, db_command="init")
+
+    stats = db_subparsers.add_parser("stats", help="show what is stored, per lottery")
+    stats.add_argument("--json", action="store_true", help="emit machine-readable JSON")
+    stats.set_defaults(handler=_handle_db, db_command="stats")
 
 
 def _handle_lotteries(args: argparse.Namespace) -> int:
@@ -109,26 +136,55 @@ def _handle_collect(args: argparse.Namespace) -> int:
         specs.append(catalog[slug])
 
     settings = get_settings()
-    sink = JsonlDrawSink(settings.processed_dir)
     raw_store = RawStore(settings.raw_dir)
-    with HttpClient(
-        timeout=settings.http_timeout,
-        max_retries=settings.http_max_retries,
-        backoff=settings.http_backoff,
-        min_interval=settings.http_min_interval,
-        user_agent=settings.http_user_agent,
-    ) as client:
-        service = CollectionService(client=client, sink=sink, raw_store=raw_store)
-        reports: list[CollectionReport] = [
-            service.sync(
-                spec,
-                full=args.full,
-                limit=args.limit,
-                force=args.force,
-                dry_run=args.dry_run,
-            )
-            for spec in specs
-        ]
+    database: Database | None = None
+    repository: DrawRepository | None = None
+    sink: DrawSink
+    if args.sink == "database":
+        database = Database.from_settings(settings)
+        upgrade_database(settings.database_url)
+        repository = database.repository()
+        sink = DatabaseSink(repository)
+    else:
+        sink = JsonlDrawSink(settings.processed_dir)
+
+    reports: list[CollectionReport] = []
+    try:
+        with HttpClient(
+            timeout=settings.http_timeout,
+            max_retries=settings.http_max_retries,
+            backoff=settings.http_backoff,
+            min_interval=settings.http_min_interval,
+            user_agent=settings.http_user_agent,
+        ) as client:
+            service = CollectionService(client=client, sink=sink, raw_store=raw_store)
+            for spec in specs:
+                started_at = datetime.now(tz=UTC)
+                report = service.sync(
+                    spec,
+                    full=args.full,
+                    limit=args.limit,
+                    force=args.force,
+                    dry_run=args.dry_run,
+                )
+                reports.append(report)
+                if repository is not None:
+                    repository.record_run(
+                        lottery=report.lottery,
+                        mode=report.mode,
+                        status="ok" if report.ok else "partial",
+                        started_at=started_at,
+                        finished_at=datetime.now(tz=UTC),
+                        fetched=report.fetched,
+                        written=report.written,
+                        skipped=report.skipped,
+                        failed=report.failed,
+                        error_summary=_failure_summary(report),
+                        app_version=__version__,
+                    )
+    finally:
+        if database is not None:
+            database.dispose()
 
     if args.json:
         print(json.dumps([report.as_dict() for report in reports], ensure_ascii=False, indent=2))
@@ -137,13 +193,48 @@ def _handle_collect(args: argparse.Namespace) -> int:
     return 0 if all(report.ok for report in reports) else 1
 
 
+def _handle_db(args: argparse.Namespace) -> int:
+    settings = get_settings()
+    database = Database.from_settings(settings)
+    try:
+        if args.db_command == "init":
+            upgrade_database(settings.database_url)
+            print(f"schema pronto em {settings.database_url}")
+            return 0
+        stats = database.repository().stats()
+        if args.json:
+            print(json.dumps([item.as_dict() for item in stats], ensure_ascii=False, indent=2))
+            return 0
+        if not stats:
+            print(
+                "banco vazio: rode 'lottery-intel db init' e depois "
+                "'lottery-intel collect --sink database'"
+            )
+            return 0
+        print(_render_stats(stats))
+        return 0
+    finally:
+        database.dispose()
+
+
+def _failure_summary(report: CollectionReport) -> str | None:
+    """First failures, short enough to fit in a database column."""
+    if not report.failures:
+        return None
+    return "; ".join(f"{item.contest}: {item.error}" for item in report.failures[:5])
+
+
 # ------------------------------------------------------------------- rendering
 
 
-def _format_row(cells: Sequence[str], widths: Sequence[int]) -> str:
+def _format_row(
+    cells: Sequence[str],
+    widths: Sequence[int],
+    left: frozenset[int] = _LEFT_ALIGNED_COLUMNS,
+) -> str:
     """Join cells with per-column alignment."""
     return "  ".join(
-        f"{cell:<{width}}" if index in _LEFT_ALIGNED_COLUMNS else f"{cell:>{width}}"
+        f"{cell:<{width}}" if index in left else f"{cell:>{width}}"
         for index, (cell, width) in enumerate(zip(cells, widths, strict=True))
     )
 
@@ -206,6 +297,24 @@ def _first_failures(
             if len(collected) >= limit:
                 return collected
     return collected
+
+
+def _render_stats(stats: Sequence[LotteryStats]) -> str:
+    rows = [
+        (
+            item.lottery,
+            str(item.draws),
+            f"{item.first_contest}-{item.last_contest}" if item.first_contest else "-",
+            item.first_date.isoformat() if item.first_date else "-",
+            item.last_date.isoformat() if item.last_date else "-",
+        )
+        for item in stats
+    ]
+    widths = [max(len(row[index]) for row in rows) for index in range(len(rows[0]))]
+    headers = ("LOTTERY", "DRAWS", "CONTEST RANGE", "FIRST DATE", "LAST DATE")
+    left = frozenset({0, 2, 3, 4})
+    header = _format_row(headers, widths, left)
+    return "\n".join([header, "-" * len(header), *(_format_row(row, widths, left) for row in rows)])
 
 
 def main(argv: Sequence[str] | None = None) -> int:

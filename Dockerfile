@@ -48,6 +48,8 @@ WORKDIR /app
 
 COPY --chown=app:app config ./config
 COPY --chown=app:app app ./app
+COPY --chown=app:app migrations ./migrations
+COPY --chown=app:app alembic.ini ./alembic.ini
 
 RUN mkdir -p /app/data/raw /app/data/processed \
  && chown -R app:app /app/data

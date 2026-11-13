@@ -11,6 +11,7 @@ pydantic-settings>=2.3
 PyYAML>=6.0.1
 requests>=2.31
 SQLAlchemy>=2.0.30
+alembic>=1.13
 psycopg[binary]>=3.1.18
 plotly>=5.22
 streamlit>=1.36

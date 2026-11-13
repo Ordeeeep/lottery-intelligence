@@ -132,13 +132,18 @@ caminhos de código. Consultas "por dezena" viram group-by; consultas "por concu
 | Tabela | Papel |
 | --- | --- |
 | `draws` | um registro por `(lottery, contest, draw_index)`: data, origem, hash do payload |
-| `draw_numbers` | um registro por número sorteado, com `position` e `value` |
+| `draw_numbers` | um registro por número sorteado, com `position` e `value`; `lottery` desnormalizado para evitar join nas consultas de frequência |
 | `draw_extras` | campos extras (`time_coracao`, `mes_sorte`) |
-| `sources` | procedência: provider, URL, primeira/última coleta |
-| `ingestion_runs` | auditoria de cada execução de coleta |
+| `sources` | procedência normalizada (`name`, `kind` = official/mirror) |
+| `ingestion_runs` | auditoria de cada execução: janela, contadores, status, versão |
 
 Índice único em `(lottery, contest, draw_index)` — é o que garante idempotência. Índice em
-`(lottery, value)` em `draw_numbers` — é o que sustenta as análises de frequência.
+`(lottery, value)` em `draw_numbers` — é o que sustenta as análises de frequência. Um índice em
+`(lottery, draw_date)` cobre consultas por período.
+
+O schema é versionado com Alembic (`migrations/versions/`), e um teste roda `alembic check` para
+falhar quando um modelo muda sem migração correspondente. `lottery-intel db init` executa
+`alembic upgrade head`, de modo que o banco criado pela CLI já nasce com `alembic_version` correto.
 
 ---
 

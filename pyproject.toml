@@ -1,21 +1,21 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "lottery-intelligence"
-version = "0.2.0"
+version = "0.3.0"
 description = "Plataforma de analise estatistica de resultados historicos de loterias brasileiras"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Lottery Intelligence contributors" }]
 keywords = ["loteria", "lottery", "estatistica", "data-science", "mega-sena", "open-source"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -31,6 +31,7 @@ dependencies = [
     "PyYAML>=6.0.1",
     "requests>=2.31",
     "SQLAlchemy>=2.0.30",
+    "alembic>=1.13",
     "psycopg[binary]>=3.1.18",
 ]
 
@@ -67,7 +68,7 @@ include = ["lottery_intelligence*"]
 minversion = "8.0"
 testpaths = ["tests"]
 pythonpath = ["src"]
-addopts = "-ra --strict-markers --strict-config -m 'not network'"
+addopts = "-ra --strict-markers --strict-config -m 'not network and not integration'"
 markers = [
     "integration: needs a database or other external resource",
     "network: performs real HTTP requests",

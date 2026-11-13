@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from datetime import date
 
 import pytest
 
+from lottery_intelligence.database.engine import Database
+from lottery_intelligence.database.repositories import DrawRepository
 from lottery_intelligence.domain.draw import Draw
 from lottery_intelligence.domain.registry import load_catalog
 from lottery_intelligence.domain.spec import LotterySpec
@@ -38,3 +40,19 @@ def mega_draw() -> Draw:
         source="caixa",
         source_url="https://servicebus2.caixa.gov.br/portaldeloterias/api/megasena/3084",
     )
+
+
+@pytest.fixture()
+def database() -> Iterator[Database]:
+    """In-memory SQLite database with the full schema (shared connection)."""
+    db = Database.from_url("sqlite+pysqlite:///:memory:")
+    db.create_schema()
+    try:
+        yield db
+    finally:
+        db.dispose()
+
+
+@pytest.fixture()
+def repository(database: Database) -> DrawRepository:
+    return database.repository()

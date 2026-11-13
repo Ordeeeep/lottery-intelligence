@@ -1,20 +1,45 @@
 """Persistence layer: SQLAlchemy engine, schema and repositories.
 
-Planned modules (Etapa 4):
+Public API:
 
-* ``engine.py`` -- engine/session factory (PostgreSQL in production, SQLite for
-  local runs and tests).
-* ``tables.py`` -- declarative schema: ``draws``, ``draw_numbers``, ``sources``,
-  ``ingestion_runs``.
-* ``repositories.py`` -- ``DrawRepository`` with idempotent upsert on
-  ``(lottery, contest, draw_index)`` and window queries used by analytics.
-* ``migrations/`` -- Alembic revisions.
+* :class:`~lottery_intelligence.database.engine.Database` -- engine + session
+  factory facade (PostgreSQL in production, SQLite for local runs and tests).
+* :class:`~lottery_intelligence.database.repositories.DrawRepository` --
+  idempotent upsert on ``(lottery, contest, draw_index)``, window queries and
+  per-lottery statistics.
+* :class:`~lottery_intelligence.database.sinks.DatabaseSink` -- adapts the
+  repository to the ``DrawSink`` contract used by the collection service.
 
-The schema stores numbers in a child table (one row per number, with a
-``position`` column) so that column lotteries such as Super Sete and
-per-number queries are both supported without schema changes.
+Schema lives in :mod:`lottery_intelligence.database.tables`; migrations live in
+``migrations/`` (Alembic). Numbers are stored one row per number with a
+``position`` column, so column lotteries such as Super Sete and per-number
+analytics share the same schema.
 """
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from .engine import Database, create_engine_for_url, create_schema, create_session_factory
+from .migrations import alembic_config, database_schema_ready, upgrade_database
+from .repositories import SOURCE_KINDS, DrawRepository, LotteryStats
+from .sinks import DatabaseSink
+from .tables import Base, DrawExtraRow, DrawNumberRow, DrawRow, IngestionRunRow, SourceRow
+
+__all__ = [
+    "SOURCE_KINDS",
+    "Base",
+    "Database",
+    "DatabaseSink",
+    "DrawExtraRow",
+    "DrawNumberRow",
+    "DrawRepository",
+    "DrawRow",
+    "IngestionRunRow",
+    "LotteryStats",
+    "SourceRow",
+    "alembic_config",
+    "create_engine_for_url",
+    "create_schema",
+    "create_session_factory",
+    "database_schema_ready",
+    "upgrade_database",
+]

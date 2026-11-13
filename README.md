@@ -32,8 +32,8 @@ comparados a um baseline aleatório equivalente.
 | 1 | Planejamento da arquitetura | ✅ concluída |
 | 2 | Estrutura inicial do repositório | ✅ concluída |
 | 3 | Coleta histórica (backfill + atualização incremental) | ✅ concluída |
-| 4 | Banco de dados (schema, repositórios, migrações) | ⏳ próxima |
-| 5 | Análises estatísticas | ⏳ |
+| 4 | Banco de dados (schema, repositórios, migrações) | ✅ concluída |
+| 5 | Análises estatísticas | ⏳ próxima |
 | 6 | Gerador de jogos | ⏳ |
 | 7 | Dashboard (Streamlit + Plotly) | ⏳ |
 | 8 | Machine Learning experimental | ⏳ |
@@ -48,8 +48,10 @@ O que já funciona hoje:
   logging estruturado; normalização validada contra payloads reais de cada fonte.
 - **Backfill retomável e atualização incremental** via CLI, com payload bruto arquivado por concurso
   e store idempotente (rodar duas vezes não duplica nada).
+- **Banco de dados** (PostgreSQL em produção, SQLite em dev/CI) com schema versionado por Alembic,
+  upsert idempotente, auditoria de execuções e consultas por período/lacuna.
 - Configuração tipada por ambiente (`.env`), logging estruturado (console/JSON) e exceções de domínio.
-- CLI `lottery-intel` com `--version`, `lotteries` (tabela/JSON) e `collect`.
+- CLI `lottery-intel` com `--version`, `lotteries`, `collect`, `db init` e `db stats`.
 - Suíte de testes (unitários + guardrails de repositório + testes de rede opt-in), Ruff, Mypy
   `strict` e CI no GitHub Actions.
 
@@ -176,6 +178,33 @@ Como funciona:
 Custo aproximado do backfill completo das 8 modalidades: **~24.800 requisições** a 1 req/s (cerca de
 7 horas). Para uma modalidade só, Mega-Sena são ~3.100 concursos (~50 minutos).
 
+### Banco de dados
+
+Por padrão a coleta grava em NDJSON (`--sink files`). Para usar o banco:
+
+```bash
+# 1. suba o PostgreSQL (ou use SQLite para testar rápido)
+docker compose up -d db
+# alternativa local, sem Docker:
+#   export LI_DATABASE_URL=sqlite+pysqlite:///./data/lottery.db
+
+# 2. aplique as migrações
+lottery-intel db init
+
+# 3. colete direto no banco
+lottery-intel collect --lottery mega-sena --sink database
+
+# 4. veja o que está armazenado
+lottery-intel db stats
+lottery-intel db stats --json
+```
+
+- `db init` executa `alembic upgrade head` (idempotente); o mesmo comando serve para produção:
+  `LI_DATABASE_URL=... alembic upgrade head`.
+- A chave natural `(lottery, contest, draw_index)` é única no banco: recoletar não duplica.
+- Se a fonte republicar um resultado, os números são substituídos e a divergência vai para o log.
+- Cada execução de coleta grava uma linha em `ingestion_runs` (auditoria).
+
 Em Python:
 
 ```python
@@ -221,11 +250,12 @@ lottery-intelligence/
 ├── config/lotteries/         # catálogo declarativo das modalidades (YAML)
 ├── data/                     # raw/ e processed/ (fora do controle de versão)
 ├── docs/                     # arquitetura, fontes de dados, roadmap, ADRs
+├── migrations/               # migrações Alembic (schema versionado)
 ├── scripts/                  # utilitários operacionais (backfill, export)
 ├── src/lottery_intelligence/
 │   ├── domain/               # spec, draw, registry  (sem I/O)
 │   ├── collectors/           # coleta, normalização e orquestração
-│   ├── database/             # engine, schema, repositórios  (Etapa 4)
+│   ├── database/             # engine, schema, migrações, repositórios
 │   ├── statistics/           # estatística descritiva  (Etapa 5)
 │   ├── analytics/            # relatórios, comparações, backtesting  (Etapa 5)
 │   ├── generators/           # estratégias de geração  (Etapa 6)

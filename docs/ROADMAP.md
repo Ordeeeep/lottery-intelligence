@@ -86,23 +86,37 @@ voltar a responder (hoje retorna HTTP 500) — é trocar uma linha do YAML.
 
 ---
 
-## Etapa 4 — Banco de dados ⏳
+## Etapa 4 — Banco de dados ✅
 
 **Entregáveis**
 
-- `database/engine.py` (PostgreSQL em produção, SQLite em testes).
-- `database/tables.py`: `draws`, `draw_numbers`, `draw_extras`, `sources`, `ingestion_runs`.
-- `database/repositories.py`: upsert idempotente, consultas por período, última ocorrência, lacunas.
-- Alembic configurado com a migração inicial.
-- `docker-compose.yml` com o serviço `db` e volume persistente (já disponível).
+- `database/tables.py`: `sources`, `draws`, `draw_numbers`, `draw_extras`, `ingestion_runs`, com
+  convenção de nomes determinística para constraints e índices.
+- `database/engine.py`: engine PostgreSQL/SQLite, pragmas de integridade, factory de sessões e
+  facade `Database`.
+- `database/repositories.py`: upsert idempotente pela chave natural, substituição de resultado
+  republicado, consultas por período, última ocorrência, lacunas, estatísticas e `ingestion_runs`.
+- `database/sinks.py`: `DatabaseSink`, adaptando o repositório ao contrato `DrawSink` — o serviço de
+  coleta não mudou uma linha.
+- `database/migrations.py` + Alembic (`alembic.ini`, `migrations/env.py`,
+  `migrations/versions/0001_initial_schema.py`): `db init` e `alembic upgrade head` fazem a mesma
+  coisa, para o banco nunca ficar sem o carimbo de versão.
+- CLI: `db init`, `db stats [--json]` e `collect --sink database`.
+- `Dockerfile` passou a copiar `migrations/` e `alembic.ini` (migração dentro do container).
 
 **Critérios de aceite**
 
-- Migração aplica em banco vazio e é reversível.
-- Upsert concorrente não gera duplicata (constraint única).
-- Consultas de janela usam índice (verificado com `EXPLAIN`).
+- ✅ Migração aplica em banco vazio, é reversível (`upgrade` → `downgrade base` → `upgrade`) e não
+  tem drift em relação aos modelos (`alembic check` roda como teste).
+- ✅ Upsert idempotente: segunda coleta grava 0 registros; a constraint única impede duplicata.
+- ✅ Índices declarados e verificados por teste (`ix_draws_lottery_draw_date`,
+  `ix_draw_numbers_lottery_value`, entre outros).
+- ⏳ Job de integração com PostgreSQL no CI: o teste existe (`tests/test_database_postgres.py`,
+  marcador `integration`, protegido por exigir "test" na URL), mas não foi executado nesta máquina
+  porque o Docker Desktop não estava em execução.
 
-**Testes:** integração com SQLite e job de integração com PostgreSQL no CI.
+**Testes:** 33 novos testes (engine, repositório, sink, migrações com drift e integração opt-in),
+totalizando 197 na suíte padrão.
 
 ---
 
