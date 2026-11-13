@@ -266,21 +266,30 @@ e CLI), totalizando 337 na suíte padrão.
 
 ---
 
-## Etapa 9 — Automação ⏳
+## Etapa 9 — Automação ✅
 
 **Entregáveis**
 
-- `ci.yml`: lint, tipos, testes em 3.11/3.12/3.13, cobertura, build da imagem.
-- `update-data.yml`: cron diário pós-sorteio, incremental por modalidade, commit de metadados e
-  publicação de artefato.
-- `docker-compose.yml` completo (db + dashboard + updater).
-- Dependabot e templates de issue/PR.
+- `ci.yml`: matriz 3.11/3.12/3.13 com Ruff, Mypy e Pytest; job PostgreSQL com serviço, migrações,
+  `alembic check` e testes de integração; build da imagem com smoke test do CLI e do dashboard
+  (healthcheck em `/_stcore/health`).
+- `update-data.yml`: cron diário (23:30 BRT) e `workflow_dispatch` com `lotteries`, `limit` e `full`;
+  matriz por modalidade com `fail-fast: false`; snapshots publicados como artefatos; status commitado
+  em `docs/data-status.md` com `[skip ci]`.
+- `dependabot.yml` (pip, GitHub Actions, Docker), templates de issue (bug/feature com checagem de
+  honestidade) e de pull request.
+- `scripts/`: `backfill.sh`, `refresh.sh`, `export_draws.py` e `render_status.py`, com testes que os
+  executam como subprocesso.
+- `docker-compose.yml` com o serviço `updater` (profile `jobs`) para refresh pontual em container.
 
 **Critérios de aceite**
 
-- Pipeline de atualização idempotente e com *timeout*.
-- Falha de uma modalidade não cancela as demais.
-- Segredos apenas em *secrets*; nenhum token no repositório.
+- ✅ Pipeline de atualização idempotente, com timeout por job e limite de concursos por execução.
+- ✅ Falha de uma modalidade não cancela as demais (matriz isolada por modalidade).
+- ✅ Nenhum segredo no repositório: tudo vem de `secrets`/variáveis do ambiente.
+- ✅ Scripts de operação testados no CI (Markdown do status, exportação NDJSON).
+
+**Testes:** 3 novos testes de script (subprocesso), totalizando 340 na suíte padrão.
 
 ---
 

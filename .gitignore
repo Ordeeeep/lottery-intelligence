@@ -40,6 +40,9 @@ data/processed/*
 logs/
 *.log
 
+# --- CI helpers ---
+snapshots/
+
 # --- Editors / OS ---
 .vscode/
 .idea/

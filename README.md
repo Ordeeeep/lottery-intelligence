@@ -37,8 +37,8 @@ comparados a um baseline aleatório equivalente.
 | 6 | Gerador de jogos | ✅ concluída |
 | 7 | Dashboard (Streamlit + Plotly) | ✅ concluída |
 | 8 | Machine Learning experimental | ✅ concluída |
-| 9 | Automação (GitHub Actions de testes e atualização de dados) | ⏳ próxima |
-| 10 | Documentação final e release `v1.0.0` | ⏳ |
+| 9 | Automação (GitHub Actions de testes e atualização de dados) | ✅ concluída |
+| 10 | Documentação final e release `v1.0.0` | ⏳ próxima |
 
 O que já funciona hoje:
 
@@ -149,7 +149,8 @@ O `docker-compose.yml` cria o banco `lottery` e o serviço do dashboard:
 docker compose up -d --build   # db + dashboard em http://localhost:8501
 ```
 
-O job de atualização automática de dados entra na Etapa 9.
+O workflow **Update data** mantém o banco atualizado depois dos sorteios (ver
+[Automação](#automação)).
 
 ---
 
@@ -382,7 +383,7 @@ lottery-intelligence/
 │   ├── logging.py            # logs estruturados
 │   └── exceptions.py         # hierarquia de erros
 ├── tests/                    # pytest
-├── .github/workflows/        # CI
+├── .github/workflows/        # CI + atualização de dados
 ├── Dockerfile
 ├── docker-compose.yml
 ├── pyproject.toml
@@ -392,8 +393,21 @@ lottery-intelligence/
 
 ---
 
-## Qualidade
+## Automação
 
+| Workflow | Quando roda | O que faz |
+| --- | --- | --- |
+| `CI` | push em `main` e PRs | Ruff, Mypy, Pytest em 3.11/3.12/3.13, PostgreSQL com migrações + `alembic check` + testes de integração, e build da imagem com smoke test do dashboard |
+| `Update data` | diariamente às 23:30 (America/Sao_Paulo) e sob demanda | Coleta incremental por modalidade (matrix, `fail-fast: false`), publica snapshots e atualiza [docs/data-status.md](docs/data-status.md) |
+
+`Update data` aceita `lotteries`, `limit` e `full` como entrada manual — o padrão é incremental com
+limite de 500 concursos por modalidade, para caber no tempo do runner. Uma modalidade que falha não
+cancela as outras.
+
+Manutenção automatizada: Dependabot semanal (pip e Actions) e mensal (Docker), templates de issue e
+de pull request que já exigem a checagem de honestidade estatística.
+
+## Qualidade
 ```bash
 pytest --cov=lottery_intelligence --cov-report=term-missing
 ruff check .

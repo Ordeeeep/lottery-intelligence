@@ -1,0 +1,70 @@
+name: Bug report
+description: Algo não funcionou como esperado
+title: "[bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por reportar. Antes de continuar: este projeto **não prevê sorteios** e não aceita
+        pedidos de "números que vão sair" — sorteios são eventos aleatórios.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: O que aconteceu?
+      description: Comportamento observado e comportamento esperado.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Como reproduzir
+      placeholder: |
+        1. Rode `lottery-intel ...`
+        2. Veja o erro ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área afetada
+      options:
+        - Coleta
+        - Banco de dados / migrações
+        - Estatísticas
+        - Gerador de jogos
+        - Dashboard
+        - CLI
+        - Outro
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Versão
+      description: Saída de `lottery-intel --version`
+      placeholder: "lottery-intel 0.7.0"
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Ambiente
+      description: Sistema operacional, versão do Python e do banco (SQLite/PostgreSQL).
+      placeholder: "Windows 11, Python 3.14.2, SQLite"
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / traceback
+      description: Rode com `LI_LOG_FORMAT=json` se possível.
+      render: shell
+    validations:
+      required: false

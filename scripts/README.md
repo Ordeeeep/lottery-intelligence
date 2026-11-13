@@ -1,20 +1,22 @@
 # Scripts
 
-Scripts operacionais de linha de comando. São atalhos para operações que também existem na CLI
-`lottery-intel` — servirão para *jobs* (CI, cron, containers) onde um comando único é mais prático.
+Scripts operacionais usados pelos workflows do GitHub Actions e por quem prefere um comando único.
+Todos assumem o pacote instalado (`pip install -e .`) e `LI_DATABASE_URL` configurado.
 
-| Script | Etapa | Função |
-| --- | --- | --- |
-| `backfill.sh` | 3 | Carga histórica completa de uma modalidade (retomável) |
-| `refresh.sh` | 3 | Atualização incremental das 8 modalidades |
-| `export_parquet.sh` | 5 | Exporta o histórico para `data/processed/*.parquet` |
-| `check_sources.sh` | 9 | Testa a disponibilidade das fontes e falha se alguma estiver fora |
+| Script | Função |
+| --- | --- |
+| `backfill.sh <slug>` | Carga histórica completa de uma modalidade (aplica migrações, coleta `--full`, mostra resumo) |
+| `refresh.sh [args]` | Atualização incremental de todas as modalidades (repassa argumentos ao `collect`) |
+| `export_draws.py` | Exporta o que está no banco para `data/processed/<slug>.ndjson` |
+| `render_status.py` | Gera `docs/data-status.md` a partir dos snapshots do workflow |
 
-Enquanto os scripts não existem, use a CLI:
+Exemplos:
 
 ```bash
-lottery-intel lotteries            # catálogo carregado e validado
-lottery-intel lotteries --json     # mesma informação em JSON
+./scripts/backfill.sh mega-sena
+./scripts/refresh.sh --limit 200
+python scripts/export_draws.py --all
+python scripts/render_status.py --input snapshots --output docs/data-status.md
 ```
 
 Regras:

@@ -1,0 +1,58 @@
+name: Feature request
+description: Proposta de nova funcionalidade ou melhoria
+title: "[feat]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Contribuições são bem-vindas. Novas modalidades entram como YAML em `config/lotteries/`;
+        mudanças estruturais exigem um ADR em `docs/adr/`.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Qual problema isso resolve?
+      description: Descreva a necessidade, não a solução.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposta
+      description: Como você imagina a implementação? Cite os módulos afetados.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área
+      options:
+        - Coleta
+        - Banco de dados / migrações
+        - Estatísticas
+        - Gerador de jogos
+        - Dashboard
+        - CLI
+        - Machine Learning
+        - Documentação
+        - Outro
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: honesty
+    attributes:
+      label: Enquadramento
+      options:
+        - label: Entendo que o projeto não promete previsão de sorteios e que a proposta não sugere vantagem probabilística.
+          required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas consideradas
+    validations:
+      required: false

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Dúvidas e discussões
+    url: https://github.com/Ordeeeep/lottery-intelligence/discussions
+    about: Para perguntas abertas, use as discussões.
+  - name: Documentação
+    url: https://github.com/Ordeeeep/lottery-intelligence/tree/main/docs
+    about: Arquitetura, fontes de dados e roadmap.

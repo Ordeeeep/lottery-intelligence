@@ -42,6 +42,26 @@ services:
     ports:
       - "${DASHBOARD_PORT:-8501}:8501"
 
+  updater:
+    build: .
+    image: lottery-intelligence:local
+    profiles: ["jobs"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      LI_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-lottery}:${POSTGRES_PASSWORD:-lottery}@db:5432/${POSTGRES_DB:-lottery}
+      LI_LOG_LEVEL: ${LI_LOG_LEVEL:-INFO}
+      LI_LOG_FORMAT: ${LI_LOG_FORMAT:-json}
+      LI_HTTP_MIN_INTERVAL: "1.0"
+    command:
+      - sh
+      - -c
+      - |
+        alembic upgrade head
+        lottery-intel collect --all
+        lottery-intel db stats
+
 volumes:
   pgdata:
     name: lottery-intelligence-pgdata
