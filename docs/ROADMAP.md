@@ -201,24 +201,31 @@ deduplicação, cada estratégia, comparação e CLI), totalizando 285 na suíte
 
 ---
 
-## Etapa 7 — Dashboard ⏳
+## Etapa 7 — Dashboard ✅
 
 **Entregáveis**
 
-- `app/dashboard/main.py` + páginas: histórico, frequência, atrasos, distribuições, períodos,
-  gerador, jogos gerados vs. resultados reais.
-- `app/components/`: cards, tabelas, gráficos Plotly e o **banner de aviso** em todas as páginas.
-- Cache de leitura e estados de erro amigáveis.
-- Serviço `dashboard` no `docker-compose.yml`.
+- `app/dashboard/main.py`: entry point com seleção de modalidade, janela de análise e navegação;
+  só lista modalidades que têm dados; deep links (`?lottery=`, `?window=`, `?page=`).
+- `app/dashboard/data.py`: leitura cacheada do banco (a URL faz parte da chave de cache).
+- `app/dashboard/views/`: Visão geral, Frequência, Atrasos, Distribuições, Períodos e Gerar jogos.
+  O diretório se chama `views` de propósito — `pages/` faria o Streamlit criar uma navegação duplicada.
+- `app/components/ui.py`: banner de aviso, cards, tabelas e gráficos Plotly.
+- Persistência dos jogos gerados: tabela `generated_tickets` (migração `0002`) e conferência
+  retroativa via `analytics/hits.py` (posicional para Super Sete).
+- `.streamlit/config.toml` com tema; `docker-compose.yml` ganhou o serviço `dashboard` e o `Dockerfile`
+  passou a subir o Streamlit com healthcheck em `/_stcore/health`.
 
 **Critérios de aceite**
 
-- Seleção de modalidade altera todas as visualizações.
-- Aviso de aleatoriedade visível e não dispensável de forma permanente.
-- Responsivo e testado em viewport móvel.
-- Consultas pesadas cacheadas; primeira renderização < 3 s com histórico completo.
+- ✅ Seleção de modalidade altera todas as visualizações (janela de 100/500/1.000/tudo).
+- ✅ Aviso de aleatoriedade visível em todas as páginas (coberto por teste de AppTest).
+- ✅ Consultas cacheadas e primeira renderização rápida com histórico real.
+- ✅ Verificado rodando de verdade: `streamlit run` servindo em 8502, health check 200 e as seis
+  páginas renderizando contra 200 concursos reais (capturas em `docs/images/`).
 
-**Testes:** smoke tests das páginas (Streamlit AppTest) e testes de função de formatação.
+**Testes:** 15 novos testes — `AppTest` para cada página, disclaimer, banco vazio, geração salvando
+jogos, avaliação de acertos (incluindo posicional) e store de bilhetes. Total: 300 na suíte padrão.
 
 ---
 

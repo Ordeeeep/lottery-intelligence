@@ -22,7 +22,15 @@ from .engine import Database, create_engine_for_url, create_schema, create_sessi
 from .migrations import alembic_config, database_schema_ready, upgrade_database
 from .repositories import SOURCE_KINDS, DrawRepository, LotteryStats
 from .sinks import DatabaseSink
-from .tables import Base, DrawExtraRow, DrawNumberRow, DrawRow, IngestionRunRow, SourceRow
+from .tables import (
+    Base,
+    DrawExtraRow,
+    DrawNumberRow,
+    DrawRow,
+    GeneratedTicketRow,
+    IngestionRunRow,
+    SourceRow,
+)
 
 __all__ = [
     "SOURCE_KINDS",
@@ -33,9 +41,11 @@ __all__ = [
     "DrawNumberRow",
     "DrawRepository",
     "DrawRow",
+    "GeneratedTicketRow",
     "IngestionRunRow",
     "LotteryStats",
     "SourceRow",
+    "TicketRecord",
     "alembic_config",
     "create_engine_for_url",
     "create_schema",

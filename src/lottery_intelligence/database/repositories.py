@@ -8,6 +8,7 @@ warning and the stored numbers are replaced with the new publication.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -21,7 +22,14 @@ from sqlalchemy.orm import Session, sessionmaker
 from ..domain.draw import Draw
 from ..exceptions import PersistenceError
 from ..logging import get_logger
-from .tables import DrawExtraRow, DrawNumberRow, DrawRow, IngestionRunRow, SourceRow
+from .tables import (
+    DrawExtraRow,
+    DrawNumberRow,
+    DrawRow,
+    GeneratedTicketRow,
+    IngestionRunRow,
+    SourceRow,
+)
 
 _LOG = get_logger(__name__)
 
@@ -52,6 +60,18 @@ class LotteryStats:
             "first_date": self.first_date.isoformat() if self.first_date else None,
             "last_date": self.last_date.isoformat() if self.last_date else None,
         }
+
+
+@dataclass(frozen=True)
+class TicketRecord:
+    """A generated ticket as stored in the database."""
+
+    lottery: str
+    strategy: str
+    numbers: tuple[int, ...]
+    seed: int | None = None
+    id: int | None = None
+    created_at: datetime | None = None
 
 
 class DrawRepository:
@@ -232,6 +252,44 @@ class DrawRepository:
             session.flush()
             return row.id
 
+    def save_tickets(self, tickets: Sequence[TicketRecord]) -> int:
+        """Persist generated tickets; returns how many were stored."""
+        if not tickets:
+            return 0
+        with self._session() as session:
+            for ticket in tickets:
+                session.add(
+                    GeneratedTicketRow(
+                        lottery=ticket.lottery,
+                        strategy=ticket.strategy,
+                        seed=ticket.seed,
+                        numbers=json.dumps(list(ticket.numbers)),
+                    )
+                )
+            session.flush()
+            return len(tickets)
+
+    def list_tickets(self, lottery: str, *, limit: int = 50) -> list[TicketRecord]:
+        """Most recently generated tickets for a lottery."""
+        with self._session() as session:
+            rows = session.execute(
+                select(GeneratedTicketRow)
+                .where(GeneratedTicketRow.lottery == lottery)
+                .order_by(GeneratedTicketRow.id.desc())
+                .limit(limit)
+            ).scalars()
+            return [
+                TicketRecord(
+                    lottery=row.lottery,
+                    strategy=row.strategy,
+                    seed=row.seed,
+                    numbers=tuple(int(value) for value in json.loads(row.numbers)),
+                    id=row.id,
+                    created_at=row.created_at,
+                )
+                for row in rows
+            ]
+
     # ------------------------------------------------------------------- reads
 
     def known_contests(self, lottery: str) -> set[int]:
@@ -348,4 +406,4 @@ class DrawRepository:
         )
 
 
-__all__ = ["SOURCE_KINDS", "DrawRepository", "LotteryStats"]
+__all__ = ["SOURCE_KINDS", "DrawRepository", "LotteryStats", "TicketRecord"]

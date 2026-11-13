@@ -136,6 +136,7 @@ caminhos de código. Consultas "por dezena" viram group-by; consultas "por concu
 | `draw_extras` | campos extras (`time_coracao`, `mes_sorte`) |
 | `sources` | procedência normalizada (`name`, `kind` = official/mirror) |
 | `ingestion_runs` | auditoria de cada execução: janela, contadores, status, versão |
+| `generated_tickets` | jogos gerados (números em JSON) para conferência retroativa no dashboard |
 
 Índice único em `(lottery, contest, draw_index)` — é o que garante idempotência. Índice em
 `(lottery, value)` em `draw_numbers` — é o que sustenta as análises de frequência. Um índice em

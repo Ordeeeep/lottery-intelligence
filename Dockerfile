@@ -48,6 +48,7 @@ WORKDIR /app
 
 COPY --chown=app:app config ./config
 COPY --chown=app:app app ./app
+COPY --chown=app:app .streamlit ./.streamlit
 COPY --chown=app:app migrations ./migrations
 COPY --chown=app:app alembic.ini ./alembic.ini
 
@@ -56,7 +57,7 @@ RUN mkdir -p /app/data/raw /app/data/processed \
 
 USER app
 
-HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
-  CMD lottery-intel lotteries > /dev/null || exit 1
+HEALTHCHECK --interval=30s --timeout=10s --start-period=25s --retries=3 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=5)" || exit 1
 
-CMD ["lottery-intel", "lotteries"]
+CMD ["streamlit", "run", "app/dashboard/main.py", "--server.port=8501", "--server.address=0.0.0.0"]

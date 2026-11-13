@@ -164,6 +164,29 @@ class DrawExtraRow(Base):
         return f"DrawExtraRow(key={self.key!r}, value={self.value!r})"
 
 
+class GeneratedTicketRow(Base):
+    """A ticket produced by the generator, kept for later comparison.
+
+    ``numbers`` is a JSON array instead of a child table on purpose: tickets are
+    always read as a whole and never aggregated by number in SQL.
+    """
+
+    __tablename__ = "generated_tickets"
+    __table_args__ = (Index("ix_generated_tickets_lottery_created_at", "lottery", "created_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    lottery: Mapped[str] = mapped_column(String(32), nullable=False)
+    strategy: Mapped[str] = mapped_column(String(32), nullable=False)
+    seed: Mapped[int | None] = mapped_column(Integer)
+    numbers: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    def __repr__(self) -> str:
+        return f"GeneratedTicketRow(lottery={self.lottery!r}, strategy={self.strategy!r})"
+
+
 class IngestionRunRow(Base):
     """Audit record of one collection execution."""
 
@@ -193,6 +216,7 @@ __all__ = [
     "DrawExtraRow",
     "DrawNumberRow",
     "DrawRow",
+    "GeneratedTicketRow",
     "IngestionRunRow",
     "SourceRow",
 ]

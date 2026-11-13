@@ -35,8 +35,8 @@ comparados a um baseline aleatório equivalente.
 | 4 | Banco de dados (schema, repositórios, migrações) | ✅ concluída |
 | 5 | Análises estatísticas | ✅ concluída |
 | 6 | Gerador de jogos | ✅ concluída |
-| 7 | Dashboard (Streamlit + Plotly) | ⏳ próxima |
-| 8 | Machine Learning experimental | ⏳ |
+| 7 | Dashboard (Streamlit + Plotly) | ✅ concluída |
+| 8 | Machine Learning experimental | ⏳ próxima |
 | 9 | Automação (GitHub Actions de testes e atualização de dados) | ⏳ |
 | 10 | Documentação final e release `v1.0.0` | ⏳ |
 
@@ -58,6 +58,8 @@ O que já funciona hoje:
 - **Gerador de jogos** com 7 estratégias (aleatória, frequência, par/ímpar, faixas, soma,
   anti-concentração e personalizada), restrições do usuário, semente reproduzível e comparação lado
   a lado sempre incluindo a referência aleatória.
+- **Dashboard** (Streamlit + Plotly) com seis páginas, deep links (`?lottery=...&page=...`), gráficos
+  de frequência/atraso/distribuições, comparação de períodos e gerador com conferência retroativa.
 - Configuração tipada por ambiente (`.env`), logging estruturado (console/JSON) e exceções de domínio.
 - CLI `lottery-intel` com `--version`, `lotteries`, `collect`, `db init`, `db stats`, `stats` e
   `generate`.
@@ -139,8 +141,13 @@ pytest
 docker compose up -d db
 ```
 
-O `docker-compose.yml` já cria o banco `lottery` com usuário `lottery`. O serviço do dashboard
-entra na Etapa 7 e o job de atualização de dados na Etapa 9.
+O `docker-compose.yml` cria o banco `lottery` e o serviço do dashboard:
+
+```bash
+docker compose up -d --build   # db + dashboard em http://localhost:8501
+```
+
+O job de atualização automática de dados entra na Etapa 9.
 
 ---
 
@@ -259,6 +266,33 @@ Estratégias disponíveis: `random`, `frequency`, `balanced`, `spread`, `sum`, `
 (`--strategy` + `--help` mostra a descrição). Toda saída carrega o aviso de que nenhuma estratégia
 altera a probabilidade de ganhar — e a comparação inclui sempre a aleatória como referência.
 
+### Dashboard
+
+```bash
+streamlit run app/dashboard/main.py
+# abre em http://localhost:8501
+```
+
+Seis páginas, todas com o aviso de aleatoriedade no topo:
+
+| Página | O que mostra |
+| --- | --- |
+| **Visão geral** | período, métricas do recorte, últimos 10 concursos e leitura rápida |
+| **Frequência** | gráfico observado × esperado, rankings e tabela com desvio, z-score e p |
+| **Atrasos** | atraso de cada dezena em sorteios, último concurso e maior lacuna histórica |
+| **Distribuições** | par/ímpar, faixas, somas, pares/trincas consecutivas e repetições |
+| **Períodos** | comparação de frequência antes × depois de um concurso de corte |
+| **Gerar jogos** | gera, salva e confere os jogos contra o histórico carregado |
+
+![Visão geral do dashboard](docs/images/dashboard-overview.png)
+
+![Frequência das dezenas](docs/images/dashboard-frequency.png)
+
+As visualizações são **compartilháveis por link**: `?lottery=mega-sena&window=500%20últimos&page=Frequência`.
+
+O dashboard lê do banco (`LI_DATABASE_URL`); sem dados ele mostra o comando exato para popular.
+Para subir tudo em containers: `docker compose up -d --build` (dashboard em `localhost:8501`).
+
 Em Python:
 
 ```python
@@ -298,9 +332,9 @@ Todas as configurações usam o prefixo `LI_`. Veja [.env.example](.env.example)
 
 ```
 lottery-intelligence/
-├── app/                      # Streamlit (dashboard) — Etapa 7
-│   ├── dashboard/
-│   └── components/
+├── app/                      # Streamlit (dashboard)
+│   ├── dashboard/            # main, data (cache) e views/ (uma por página)
+│   └── components/           # banner de aviso, cards e gráficos Plotly
 ├── config/lotteries/         # catálogo declarativo das modalidades (YAML)
 ├── data/                     # raw/ e processed/ (fora do controle de versão)
 ├── docs/                     # arquitetura, fontes de dados, roadmap, ADRs

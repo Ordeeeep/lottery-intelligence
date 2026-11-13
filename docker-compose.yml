@@ -28,6 +28,20 @@ services:
       retries: 5
       start_period: 10s
 
+  dashboard:
+    build: .
+    image: lottery-intelligence:local
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      LI_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-lottery}:${POSTGRES_PASSWORD:-lottery}@db:5432/${POSTGRES_DB:-lottery}
+      LI_LOG_LEVEL: ${LI_LOG_LEVEL:-INFO}
+      LI_LOG_FORMAT: ${LI_LOG_FORMAT:-json}
+    ports:
+      - "${DASHBOARD_PORT:-8501}:8501"
+
 volumes:
   pgdata:
     name: lottery-intelligence-pgdata
