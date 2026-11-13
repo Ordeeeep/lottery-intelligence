@@ -34,8 +34,8 @@ comparados a um baseline aleatório equivalente.
 | 3 | Coleta histórica (backfill + atualização incremental) | ✅ concluída |
 | 4 | Banco de dados (schema, repositórios, migrações) | ✅ concluída |
 | 5 | Análises estatísticas | ✅ concluída |
-| 6 | Gerador de jogos | ⏳ próxima |
-| 7 | Dashboard (Streamlit + Plotly) | ⏳ |
+| 6 | Gerador de jogos | ✅ concluída |
+| 7 | Dashboard (Streamlit + Plotly) | ⏳ próxima |
 | 8 | Machine Learning experimental | ⏳ |
 | 9 | Automação (GitHub Actions de testes e atualização de dados) | ⏳ |
 | 10 | Documentação final e release `v1.0.0` | ⏳ |
@@ -55,8 +55,12 @@ O que já funciona hoje:
   entre períodos.
 - **Observado × esperado**: cada frequência vem acompanhada do valor teórico, do desvio e da
   correção de Bonferroni — desvios normais aparecem como normais.
+- **Gerador de jogos** com 7 estratégias (aleatória, frequência, par/ímpar, faixas, soma,
+  anti-concentração e personalizada), restrições do usuário, semente reproduzível e comparação lado
+  a lado sempre incluindo a referência aleatória.
 - Configuração tipada por ambiente (`.env`), logging estruturado (console/JSON) e exceções de domínio.
-- CLI `lottery-intel` com `--version`, `lotteries`, `collect`, `db init`, `db stats` e `stats`.
+- CLI `lottery-intel` com `--version`, `lotteries`, `collect`, `db init`, `db stats`, `stats` e
+  `generate`.
 - Suíte de testes (unitários + guardrails de repositório + testes de rede opt-in), Ruff, Mypy
   `strict` e CI no GitHub Actions.
 
@@ -231,6 +235,30 @@ azar produziria.
 `stats` lê do banco, então rode antes `collect --sink database` (ou use `LI_DATABASE_URL` apontando
 para um SQLite local).
 
+### Gerar jogos
+
+```bash
+# 5 jogos aleatórios (a referência honesta)
+lottery-intel generate --lottery mega-sena -n 5
+
+# ponderado pela frequência histórica (precisa de dados no banco)
+lottery-intel generate --lottery mega-sena --strategy frequency --from-history -n 5
+
+# restrições do usuário: incluir 5 e 10, evitar 1 e 2, soma entre 150 e 210
+lottery-intel generate --lottery mega-sena -n 3 --require 5,10 --exclude 1,2 \
+  --sum-min 150 --sum-max 210
+
+# comparar todas as estratégias (mesma semente, mesma quantidade de jogos)
+lottery-intel generate --lottery mega-sena --compare -n 30
+
+# saída para scripts
+lottery-intel generate --lottery mega-sena -n 3 --json
+```
+
+Estratégias disponíveis: `random`, `frequency`, `balanced`, `spread`, `sum`, `anticluster`, `custom`
+(`--strategy` + `--help` mostra a descrição). Toda saída carrega o aviso de que nenhuma estratégia
+altera a probabilidade de ganhar — e a comparação inclui sempre a aleatória como referência.
+
 Em Python:
 
 ```python
@@ -284,7 +312,7 @@ lottery-intelligence/
 │   ├── database/             # engine, schema, migrações, repositórios
 │   ├── statistics/           # estatística descritiva (funções puras)
 │   ├── analytics/            # relatórios, observado × esperado, comparação de períodos
-│   ├── generators/           # estratégias de geração  (Etapa 6)
+│   ├── generators/           # estratégias de geração e comparativo
 │   ├── models/               # ML experimental  (Etapa 8)
 │   ├── cli.py                # CLI `lottery-intel`
 │   ├── settings.py           # configuração tipada

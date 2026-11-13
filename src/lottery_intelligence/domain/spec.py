@@ -18,7 +18,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from ..exceptions import InvalidDrawError
+from ..exceptions import InvalidDrawError, InvalidTicketError
 
 
 class NumberOrder(StrEnum):
@@ -236,6 +236,38 @@ class LotterySpec(BaseModel):
     def format_numbers(self, numbers: Sequence[int], *, separator: str = " - ") -> str:
         """Render a combination using the modality padding."""
         return separator.join(self.numbers.format(number) for number in numbers)
+
+    def validate_ticket(self, numbers: Sequence[int]) -> tuple[int, ...]:
+        """Validate a player's ticket (``pick_size`` numbers) and canonicalize it.
+
+        Different from :meth:`validate_numbers`, which validates what was drawn.
+        Lotomania (50 picks), Timemania (10 picks) and Super Sete (one digit per
+        column) only make sense here.
+
+        Raises:
+            InvalidTicketError: if size, range or uniqueness is violated.
+        """
+        values = tuple(numbers)
+        expected = self.numbers.pick_size
+        if len(values) != expected:
+            raise InvalidTicketError(
+                f"{self.slug}: expected {expected} numbers, got {len(values)}",
+                context={"lottery": self.slug, "numbers": values},
+            )
+        outside = [value for value in values if not self.numbers.contains(value)]
+        if outside:
+            raise InvalidTicketError(
+                f"{self.slug}: numbers outside the range "
+                f"{self.numbers.minimum}-{self.numbers.maximum}",
+                context={"lottery": self.slug, "invalid": outside},
+            )
+        if self.numbers.unique and len(set(values)) != expected:
+            repeated = sorted({value for value in values if values.count(value) > 1})
+            raise InvalidTicketError(
+                f"{self.slug}: repeated numbers are not allowed",
+                context={"lottery": self.slug, "repeated": repeated},
+            )
+        return self.canonicalize(values)
 
 
 __all__ = [

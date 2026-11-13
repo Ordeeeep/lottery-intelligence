@@ -22,10 +22,25 @@ from .database.repositories import DrawRepository, LotteryStats
 from .database.sinks import DatabaseSink
 from .domain.registry import load_catalog
 from .domain.spec import LotterySpec
-from .exceptions import LotteryIntelligenceError, UnknownLotteryError
+from .exceptions import GenerationError, LotteryIntelligenceError, UnknownLotteryError
+from .generators.base import (
+    DISCLAIMER,
+    GenerationRequest,
+    GenerationResult,
+    TicketConstraints,
+    ticket_stats,
+)
+from .generators.compare import compare_strategies, random_seed
+from .generators.strategies import (
+    available_strategies,
+    build_strategy,
+    requires_history,
+    strategy_descriptions,
+)
 from .logging import configure_logging, get_logger
 from .settings import get_settings
 from .statistics.frames import draw_frame
+from .statistics.frequencies import frequency_table
 from .statistics.periods import last_draws
 
 _LOG = get_logger(__name__)
@@ -56,6 +71,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_collect_parser(subparsers)
     _add_db_parser(subparsers)
     _add_stats_parser(subparsers)
+    _add_generate_parser(subparsers)
     return parser
 
 
@@ -134,6 +150,49 @@ def _add_stats_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentPa
     )
     parser.add_argument("--json", action="store_true", help="emit machine-readable JSON")
     parser.set_defaults(handler=_handle_stats)
+
+
+def _add_generate_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    descriptions = strategy_descriptions()
+    parser = subparsers.add_parser(
+        "generate",
+        help="generate valid tickets with a strategy",
+        description=(
+            "Generate valid tickets. Strategies reshape which combinations appear; "
+            "none of them changes the probability of winning."
+        ),
+        epilog="Estratégias: "
+        + "; ".join(f"{name} ({text})" for name, text in descriptions.items()),
+    )
+    parser.add_argument("--lottery", required=True, metavar="SLUG", help="e.g. mega-sena")
+    parser.add_argument("--count", "-n", type=int, default=1, help="how many tickets")
+    parser.add_argument(
+        "--strategy",
+        choices=available_strategies(),
+        default="random",
+        help="generation strategy (default: random)",
+    )
+    parser.add_argument("--seed", type=int, default=None, help="seed for reproducibility")
+    parser.add_argument(
+        "--compare",
+        action="store_true",
+        help="compare every strategy side by side instead of generating",
+    )
+    parser.add_argument(
+        "--from-history",
+        action="store_true",
+        help="use stored draws as frequency weights (needs data in the database)",
+    )
+    parser.add_argument("--sum-min", type=int, default=None, help="minimum ticket sum")
+    parser.add_argument("--sum-max", type=int, default=None, help="maximum ticket sum")
+    parser.add_argument("--evens-min", type=int, default=None, help="minimum even numbers")
+    parser.add_argument("--evens-max", type=int, default=None, help="maximum even numbers")
+    parser.add_argument("--min-bands", type=int, default=None, help="minimum distinct bands")
+    parser.add_argument("--max-run", type=int, default=None, help="maximum consecutive run")
+    parser.add_argument("--require", default=None, metavar="N,N,...", help="numbers to include")
+    parser.add_argument("--exclude", default=None, metavar="N,N,...", help="numbers to avoid")
+    parser.add_argument("--json", action="store_true", help="emit machine-readable JSON")
+    parser.set_defaults(handler=_handle_generate)
 
 
 def _handle_lotteries(args: argparse.Namespace) -> int:
@@ -240,6 +299,96 @@ def _handle_db(args: argparse.Namespace) -> int:
         return 0
     finally:
         database.dispose()
+
+
+def _handle_generate(args: argparse.Namespace) -> int:
+    catalog = load_catalog(args.config_dir)
+    if args.lottery not in catalog:
+        raise UnknownLotteryError(args.lottery, tuple(catalog))
+    spec = catalog[args.lottery]
+    settings = get_settings()
+    constraints = _build_constraints(args)
+    frequencies = _load_frequencies(spec, settings) if args.from_history else None
+    seed = args.seed if args.seed is not None else random_seed()
+
+    if args.compare:
+        table = compare_strategies(
+            spec,
+            games=args.count,
+            seed=seed,
+            frequencies=frequencies,
+            constraints=constraints,
+        )
+        if args.json:
+            print(json.dumps(_comparison_records(table), ensure_ascii=False, indent=2))
+            return 0
+        print(_render_comparison(table))
+        return 0
+
+    if requires_history(args.strategy) and frequencies is None:
+        print(
+            "aviso: estratégia 'frequency' sem histórico no banco; usando pesos uniformes "
+            "(rode 'collect --sink database' ou passe --from-history)",
+            file=sys.stderr,
+        )
+
+    strategy = build_strategy(args.strategy, spec, frequencies=frequencies)
+    result = strategy.generate(
+        GenerationRequest(count=args.count, seed=seed, constraints=constraints)
+    )
+    if args.json:
+        print(json.dumps(result.as_dict(), ensure_ascii=False, indent=2))
+        return 0
+    print(_render_tickets(result))
+    return 0
+
+
+def _build_constraints(args: argparse.Namespace) -> TicketConstraints:
+    return TicketConstraints(
+        evens_min=args.evens_min,
+        evens_max=args.evens_max,
+        sum_min=args.sum_min,
+        sum_max=args.sum_max,
+        min_bands=args.min_bands,
+        max_consecutive_run=args.max_run,
+        required=_parse_number_list(args.require, option="--require"),
+        excluded=_parse_number_list(args.exclude, option="--exclude"),
+    )
+
+
+def _parse_number_list(text: str | None, *, option: str) -> frozenset[int]:
+    if not text:
+        return frozenset()
+    values: set[int] = set()
+    for part in text.replace(" ", "").split(","):
+        if not part:
+            continue
+        try:
+            values.add(int(part))
+        except ValueError as error:
+            raise GenerationError(
+                f"{option}: {part!r} não é um número válido",
+                context={"option": option, "value": part},
+            ) from error
+    return frozenset(values)
+
+
+def _load_frequencies(spec: LotterySpec, settings: Any) -> dict[int, int] | None:
+    database = Database.from_settings(settings)
+    try:
+        draws = database.repository().list_draws(spec.slug, newest_first=False)
+    except LotteryIntelligenceError as error:
+        _LOG.warning(
+            "history unavailable, falling back to uniform weights",
+            extra={"context": {"lottery": spec.slug, "error": str(error)}},
+        )
+        return None
+    finally:
+        database.dispose()
+    if not draws:
+        return None
+    table = frequency_table(draw_frame(draws), spec)
+    return {int(row["number"]): int(row["count"]) for row in table.to_dict("records")}
 
 
 def _failure_summary(report: CollectionReport) -> str | None:
@@ -463,6 +612,76 @@ def _format_sequences(frame: Any) -> str:
         )
 
     return f"pares: {top(pairs)} | trincas: {top(triples)}"
+
+
+def _render_tickets(result: GenerationResult) -> str:
+    spec = result.spec
+    lines = [
+        f"{spec.name} — {len(result.tickets)} jogo(s) | estratégia: {result.strategy} "
+        f"| semente: {result.seed}",
+        "",
+    ]
+    for index, ticket in enumerate(result.tickets, start=1):
+        stats = ticket_stats(ticket.numbers, spec)
+        lines.append(
+            f"{index:>3}. {ticket.as_text(spec)}   "
+            f"soma {stats.total:>4} | pares {stats.evens} | ímpares {stats.odds} "
+            f"| faixas {stats.distinct_bands}"
+        )
+    lines.extend(["", DISCLAIMER])
+    return "\n".join(lines)
+
+
+def _render_comparison(table: Any) -> str:
+    rows = [
+        (
+            str(record["strategy"]),
+            str(int(record["games"])),
+            f"{float(record['mean_sum']):.1f}",
+            f"{float(record['std_sum']):.1f}",
+            f"{float(record['mean_evens']):.2f}",
+            f"{float(record['mean_pairs']):.2f}",
+            f"{float(record['mean_bands']):.2f}",
+            f"{float(record['mean_max_run']):.2f}",
+        )
+        for record in table.to_dict("records")
+    ]
+    widths = [max(len(row[index]) for row in rows) for index in range(len(rows[0]))]
+    headers = ("STRATEGY", "GAMES", "SOMA", "DESVIO", "PARES", "CONSEC", "FAIXAS", "RUN")
+    left = frozenset({0})
+    header = _format_row(headers, widths, left)
+    lines = [header, "-" * len(header), *(_format_row(row, widths, left) for row in rows)]
+    lines.extend(
+        [
+            "",
+            "SOMA/DESVIO: soma das dezenas. PARES: quantidade de pares. CONSEC: pares "
+            "consecutivos. FAIXAS: faixas distintas usadas.",
+            "Linhas idênticas à 'random' significam que a estratégia não impôs restrição "
+            "efetiva nesta configuração.",
+            "Todas as estratégias usam o mesmo espaço amostral: a diferença é de formato, "
+            "não de probabilidade.",
+            DISCLAIMER,
+        ]
+    )
+    return "\n".join(lines)
+
+
+def _comparison_records(table: Any) -> list[dict[str, Any]]:
+    return [
+        {
+            "strategy": str(record["strategy"]),
+            "games": int(record["games"]),
+            "unique": int(record["unique"]),
+            "mean_sum": float(record["mean_sum"]),
+            "std_sum": float(record["std_sum"]),
+            "mean_evens": float(record["mean_evens"]),
+            "mean_pairs": float(record["mean_pairs"]),
+            "mean_bands": float(record["mean_bands"]),
+            "mean_max_run": float(record["mean_max_run"]),
+            "note": str(record["note"]),
+        }
+        for record in table.to_dict("records")
+    ]
 
 
 def main(argv: Sequence[str] | None = None) -> int:

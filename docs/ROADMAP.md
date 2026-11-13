@@ -159,24 +159,45 @@ faixas, somas, sequências, repetições, z-scores e relatório), totalizando 24
 
 ---
 
-## Etapa 6 — Gerador de jogos ⏳
+## Etapa 6 — Gerador de jogos ✅
 
 **Entregáveis**
 
-- `generators/base.py`: protocolo `Strategy`, `GenerationRequest`, `GeneratedTicket`, deduplicação.
-- Estratégias: aleatória, ponderada por frequência, par/ímpar equilibrado, dispersão por faixas,
-  soma dentro de intervalo, anti-concentração, personalizada.
-- `generators/compare.py`: tabela comparativa de características.
-- CLI `lottery-intel generate --lottery <slug> --strategy <nome> --games N`.
+- `generators/base.py`: `TicketConstraints` (números obrigatórios/proibidos, faixa de soma,
+  par/ímpar, faixas mínimas, sequência máxima), `GenerationRequest`, `GeneratedTicket`,
+  `GenerationResult` e o laço comum de validação/deduplicação em `BaseStrategy`.
+- `generators/strategies.py`: sete estratégias — `random`, `frequency`, `balanced`, `spread`, `sum`,
+  `anticluster`, `custom` — mais registry e fábrica.
+- `generators/compare.py`: comparação lado a lado com a mesma semente e sempre incluindo `random`.
+- Domínio: `LotterySpec.validate_ticket` (aposta valida `pick_size`, não `draw_size`) e
+  `InvalidTicketError`.
+- CLI `lottery-intel generate` com `--count`, `--strategy`, `--seed`, `--compare`, `--from-history`
+  e as restrições (`--require`, `--exclude`, `--sum-min/max`, `--evens-min/max`, `--min-bands`,
+  `--max-run`).
 
 **Critérios de aceite**
 
-- Todo jogo gerado é válido para a modalidade (inclusive Super Sete posicional).
-- Estratégias respeitam restrições impossíveis com erro claro (`GenerationError`).
-- Comparação inclui a estratégia aleatória como referência.
-- Nenhuma saída afirma vantagem probabilística.
+- ✅ Todo jogo gerado é válido para a modalidade, inclusive Super Sete posicional (dígitos repetidos
+  entre colunas) e modalidades com `pick_size != draw_size` (Timemania, Lotomania).
+- ✅ Restrições impossíveis falham com `GenerationError` explicando o motivo; espaço amostral
+  esgotado também (não entra em laço infinito).
+- ✅ Comparação inclui `random` como referência e avisa quando uma estratégia não impôs restrição
+  efetiva (linhas idênticas são esperadas, não bug).
+- ✅ Nenhuma saída afirma vantagem probabilística: aviso obrigatório no texto, no JSON e no cabeçalho
+  do comparativo.
 
-**Testes:** validade, deduplicação, determinismo com semente, propriedades das distribuições.
+**Validação real (30 jogos por estratégia, Mega-Sena, semente 7)**
+
+| Estratégia | Soma média | Desvio | Faixas | Sequências |
+| --- | --- | --- | --- | --- |
+| random | 171,3 | 39,7 | 3,73 | 0,60 |
+| frequency (histórico real) | 169,2 | 50,1 | 3,63 | 0,43 |
+| balanced | 172,7 | 36,0 | 3,87 | 0,57 |
+| spread | 184,3 | 21,6 | **5,00** | 0,20 |
+| sum | 181,2 | **17,1** | 3,97 | 0,63 |
+
+**Testes:** 40 novos testes (validação de aposta, restrições, determinismo por semente,
+deduplicação, cada estratégia, comparação e CLI), totalizando 285 na suíte padrão.
 
 ---
 

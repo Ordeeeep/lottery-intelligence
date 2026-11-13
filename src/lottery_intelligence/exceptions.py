@@ -48,6 +48,10 @@ class InvalidDrawError(LotteryIntelligenceError):
     """Raised when a draw violates the rules of its lottery."""
 
 
+class InvalidTicketError(LotteryIntelligenceError):
+    """Raised when a player's ticket violates the rules of its lottery."""
+
+
 class CollectorError(LotteryIntelligenceError):
     """Base class for data collection failures."""
 
@@ -78,6 +82,7 @@ __all__ = [
     "GenerationError",
     "InsufficientDataError",
     "InvalidDrawError",
+    "InvalidTicketError",
     "LotteryIntelligenceError",
     "ParseError",
     "PersistenceError",

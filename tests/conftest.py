@@ -31,6 +31,11 @@ def timemania(catalog: Mapping[str, LotterySpec]) -> LotterySpec:
 
 
 @pytest.fixture()
+def super_sete(catalog: Mapping[str, LotterySpec]) -> LotterySpec:
+    return catalog["super-sete"]
+
+
+@pytest.fixture()
 def mega_draw() -> Draw:
     return Draw(
         lottery="mega-sena",
