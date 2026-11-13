@@ -120,23 +120,42 @@ totalizando 197 na suíte padrão.
 
 ---
 
-## Etapa 5 — Análises estatísticas ⏳
+## Etapa 5 — Análises estatísticas ✅
 
 **Entregáveis**
 
-- `statistics/frequencies.py`, `gaps.py`, `distributions.py`, `periods.py`.
-- `analytics/expected.py`: frequência observada vs. esperada, com intervalo de confiança.
-- `analytics/reports.py`: relatório por modalidade e comparação entre períodos.
-- CLI `lottery-intel stats --lottery <slug> [--window N]`.
+- `statistics/frames.py`: formato longo canônico, validação e índice cronológico (`seq`).
+- `statistics/frequencies.py`: frequência absoluta, percentual, esperada, desvio, razão, ranking,
+  top/bottom e frequência por posição (essencial para Super Sete).
+- `statistics/gaps.py`: atraso em sorteios, maior lacuna histórica, "nunca sorteado" e sinalização
+  por múltiplo da média.
+- `statistics/distributions.py`: par/ímpar, faixas numéricas, somas (com histograma), pares e trincas
+  consecutivas, repetição entre concursos.
+- `statistics/periods.py`: janela por concurso/data, últimos N sorteios e divisão de períodos.
+- `analytics/expected.py`: z-score, p-valor normal, variância correta para loterias posicionais e
+  correção de Bonferroni, com o número esperado de falsos positivos.
+- `analytics/reports.py`: objeto de relatório único (CLI e dashboard), além de comparação de
+  frequência entre dois períodos.
+- CLI `lottery-intel stats --lottery <slug> [--window N] [--json]`.
 
 **Critérios de aceite**
 
-- Frequências somam `draw_size × nº de concursos` (ou `nº de colunas × concursos`, em Super Sete).
-- Frequência esperada usa a probabilidade do `LotterySpec`, não uma constante.
-- Números atrasados calculados sobre o histórico completo e sobre janelas.
-- Relatório inclui o valor esperado ao lado do observado, sem afirmação preditiva.
+- ✅ Frequências somam `draw_size × sorteios` (verificado: 200 sorteios de Mega-Sena → 1.200 números).
+- ✅ Frequência esperada vem do `LotterySpec` (1.200/60 = 20 por número), não de constante.
+- ✅ Atraso em sorteios, não em dias, e também em janelas (`--window`).
+- ✅ Relatório mostra esperado ao lado do observado, com aviso sobre falsos positivos.
 
-**Testes:** fixtures pequenas com resultado calculado à mão; propriedades (somas, cardinalidade).
+**Validação com dados reais (200 concursos da Mega-Sena, 1996–1999)**
+
+| Métrica | Observado | Teoria |
+| --- | --- | --- |
+| Soma média das dezenas | 183,7 | 183,0 |
+| Desvio-padrão das somas | 41,0 | ~40,6 |
+| Repetição média entre concursos | 0,56 | 0,60 |
+| Números fora da faixa esperada | 1 de 60 | ~3 por azar |
+
+**Testes:** 48 novos testes com loteria sintética de resposta calculada à mão (contagens, atrasos,
+faixas, somas, sequências, repetições, z-scores e relatório), totalizando 245 na suíte padrão.
 
 ---
 

@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
+from .analytics.reports import LotteryReport, report_from_frame
 from .collectors.http import HttpClient
 from .collectors.raw_store import RawStore
 from .collectors.service import CollectionReport, CollectionService, Failure
@@ -24,6 +25,8 @@ from .domain.spec import LotterySpec
 from .exceptions import LotteryIntelligenceError, UnknownLotteryError
 from .logging import configure_logging, get_logger
 from .settings import get_settings
+from .statistics.frames import draw_frame
+from .statistics.periods import last_draws
 
 _LOG = get_logger(__name__)
 
@@ -52,6 +55,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_lotteries_parser(subparsers)
     _add_collect_parser(subparsers)
     _add_db_parser(subparsers)
+    _add_stats_parser(subparsers)
     return parser
 
 
@@ -109,6 +113,27 @@ def _add_db_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParse
     stats = db_subparsers.add_parser("stats", help="show what is stored, per lottery")
     stats.add_argument("--json", action="store_true", help="emit machine-readable JSON")
     stats.set_defaults(handler=_handle_db, db_command="stats")
+
+
+def _add_stats_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    parser = subparsers.add_parser(
+        "stats",
+        help="statistical report for one modality (reads from the database)",
+        description=(
+            "Descriptive statistics of the stored history: frequency, gaps, parity, "
+            "bands, sums, consecutive sequences and repeats between contests. "
+            "Observed values are always shown next to the expected ones."
+        ),
+    )
+    parser.add_argument("--lottery", required=True, metavar="SLUG", help="e.g. mega-sena")
+    parser.add_argument(
+        "--window",
+        type=int,
+        default=None,
+        help="restrict the analysis to the last N draws",
+    )
+    parser.add_argument("--json", action="store_true", help="emit machine-readable JSON")
+    parser.set_defaults(handler=_handle_stats)
 
 
 def _handle_lotteries(args: argparse.Namespace) -> int:
@@ -224,6 +249,39 @@ def _failure_summary(report: CollectionReport) -> str | None:
     return "; ".join(f"{item.contest}: {item.error}" for item in report.failures[:5])
 
 
+def _handle_stats(args: argparse.Namespace) -> int:
+    catalog = load_catalog(args.config_dir)
+    if args.lottery not in catalog:
+        raise UnknownLotteryError(args.lottery, tuple(catalog))
+    spec = catalog[args.lottery]
+    settings = get_settings()
+
+    database = Database.from_settings(settings)
+    try:
+        draws = database.repository().list_draws(spec.slug, newest_first=False)
+    finally:
+        database.dispose()
+
+    if not draws:
+        print(
+            f"error: nenhum sorteio de {spec.slug} no banco; rode "
+            f"'lottery-intel collect --lottery {spec.slug} --sink database'",
+            file=sys.stderr,
+        )
+        return 1
+
+    frame = draw_frame(draws)
+    if args.window is not None:
+        frame = last_draws(frame, args.window)
+    report = report_from_frame(frame, spec)
+
+    if args.json:
+        print(json.dumps(report.as_dict(), ensure_ascii=False, indent=2))
+        return 0
+    print(_render_report(report))
+    return 0
+
+
 # ------------------------------------------------------------------- rendering
 
 
@@ -317,8 +375,103 @@ def _render_stats(stats: Sequence[LotteryStats]) -> str:
     return "\n".join([header, "-" * len(header), *(_format_row(row, widths, left) for row in rows)])
 
 
+def _render_report(report: LotteryReport) -> str:
+    """Human-readable statistical report (the JSON version is ``report.as_dict()``)."""
+    spec = report.spec
+    period = (
+        f"{report.first_date:%d/%m/%Y} a {report.last_date:%d/%m/%Y}"
+        if report.first_date and report.last_date
+        else "-"
+    )
+    sums = report.sums
+    repeats = report.repeats
+    lines = [
+        f"{spec.name} - {report.draws} sorteios ({report.period_label})",
+        f"Período: {period}",
+        "",
+        "Frequência",
+        f"  mais sorteados  {_format_counts(report.top, spec)}",
+        f"  menos sorteados {_format_counts(report.bottom, spec)}",
+        "",
+        "Atraso (sorteios desde a última aparição)",
+        f"  {_format_delays(report.gaps, spec)}",
+        "",
+        "Pares/ímpares",
+        f"  {_format_parity(report.parity)}",
+        "",
+        "Faixas numéricas",
+        f"  {_format_bands(report.bands)}",
+        "",
+        "Somas",
+        f"  média {sums['mean']:.1f} | desvio {sums['std']:.1f} | mediana {sums['median']:.1f} "
+        f"| faixa {sums['min']:.0f}-{sums['max']:.0f}",
+        "",
+        "Pares e trincas consecutivas",
+        f"  {_format_sequences(report.sequences)}",
+        "",
+        "Repetição entre concursos",
+        f"  média {repeats['mean']:.2f} | máximo {repeats['max']:.0f} | "
+        f"nada repetiu em {repeats['zero_percentage']:.1f}% dos casos",
+        "",
+        "Observado × esperado",
+        f"  {report.expected.summary}",
+    ]
+    return "\n".join(lines)
+
+
+def _format_counts(frame: Any, spec: LotterySpec) -> str:
+    records = frame.to_dict("records")
+    return " | ".join(
+        f"{spec.numbers.format(int(record['number']))} ({int(record['count'])})"
+        for record in records
+    )
+
+
+def _format_delays(frame: Any, spec: LotterySpec) -> str:
+    records = frame.to_dict("records")
+    return " | ".join(
+        f"{spec.numbers.format(int(record['number']))} ({int(record['draws_since_last'])})"
+        for record in records[:8]
+    )
+
+
+def _format_parity(frame: Any) -> str:
+    records = sorted(frame.to_dict("records"), key=lambda item: item["draws"], reverse=True)[:3]
+    return " | ".join(
+        f"{int(record['evens'])}/{int(record['odds'])} em {float(record['percentage']):.1f}%"
+        for record in records
+    )
+
+
+def _format_bands(frame: Any) -> str:
+    return " | ".join(
+        f"{record['band']}: {float(record['observed_percentage']):.1f}% "
+        f"(esp. {float(record['expected_percentage']):.1f}%)"
+        for record in frame.to_dict("records")
+    )
+
+
+def _format_sequences(frame: Any) -> str:
+    records = frame.to_dict("records")
+    pairs = [record for record in records if record["kind"] == "consecutive_pairs"]
+    triples = [record for record in records if record["kind"] == "consecutive_triples"]
+
+    def top(rows: list[dict[str, Any]]) -> str:
+        ordered = sorted(rows, key=lambda item: item["draws"], reverse=True)[:3]
+        return ", ".join(
+            f"{int(item['count'])} em {float(item['percentage']):.1f}%" for item in ordered
+        )
+
+    return f"pares: {top(pairs)} | trincas: {top(triples)}"
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Entry point. Returns a process exit code."""
+    # Windows consoles default to a legacy code page; reports are UTF-8.
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            reconfigure(encoding="utf-8", errors="replace")
     parser = build_parser()
     args: Any = parser.parse_args(argv)
     settings = get_settings()

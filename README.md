@@ -33,8 +33,8 @@ comparados a um baseline aleatório equivalente.
 | 2 | Estrutura inicial do repositório | ✅ concluída |
 | 3 | Coleta histórica (backfill + atualização incremental) | ✅ concluída |
 | 4 | Banco de dados (schema, repositórios, migrações) | ✅ concluída |
-| 5 | Análises estatísticas | ⏳ próxima |
-| 6 | Gerador de jogos | ⏳ |
+| 5 | Análises estatísticas | ✅ concluída |
+| 6 | Gerador de jogos | ⏳ próxima |
 | 7 | Dashboard (Streamlit + Plotly) | ⏳ |
 | 8 | Machine Learning experimental | ⏳ |
 | 9 | Automação (GitHub Actions de testes e atualização de dados) | ⏳ |
@@ -50,8 +50,13 @@ O que já funciona hoje:
   e store idempotente (rodar duas vezes não duplica nada).
 - **Banco de dados** (PostgreSQL em produção, SQLite em dev/CI) com schema versionado por Alembic,
   upsert idempotente, auditoria de execuções e consultas por período/lacuna.
+- **Análises estatísticas**: frequência absoluta/relativa, ranking, atraso em sorteios, par/ímpar,
+  faixas numéricas, somas, pares e trincas consecutivas, repetição entre concursos e comparação
+  entre períodos.
+- **Observado × esperado**: cada frequência vem acompanhada do valor teórico, do desvio e da
+  correção de Bonferroni — desvios normais aparecem como normais.
 - Configuração tipada por ambiente (`.env`), logging estruturado (console/JSON) e exceções de domínio.
-- CLI `lottery-intel` com `--version`, `lotteries`, `collect`, `db init` e `db stats`.
+- CLI `lottery-intel` com `--version`, `lotteries`, `collect`, `db init`, `db stats` e `stats`.
 - Suíte de testes (unitários + guardrails de repositório + testes de rede opt-in), Ruff, Mypy
   `strict` e CI no GitHub Actions.
 
@@ -205,6 +210,27 @@ lottery-intel db stats --json
 - Se a fonte republicar um resultado, os números são substituídos e a divergência vai para o log.
 - Cada execução de coleta grava uma linha em `ingestion_runs` (auditoria).
 
+### Análises estatísticas
+
+```bash
+# relatório completo de uma modalidade
+lottery-intel stats --lottery mega-sena
+
+# apenas os últimos 100 sorteios
+lottery-intel stats --lottery mega-sena --window 100
+
+# para scripts e gráficos
+lottery-intel stats --lottery mega-sena --json
+```
+
+O relatório traz frequência (mais e menos sorteados), atraso em sorteios, distribuição par/ímpar,
+faixas numéricas, somas, pares e trincas consecutivas, repetição entre concursos e a comparação entre
+observado e esperado — sempre com o valor teórico ao lado e com o número de falsos positivos que o
+azar produziria.
+
+`stats` lê do banco, então rode antes `collect --sink database` (ou use `LI_DATABASE_URL` apontando
+para um SQLite local).
+
 Em Python:
 
 ```python
@@ -256,8 +282,8 @@ lottery-intelligence/
 │   ├── domain/               # spec, draw, registry  (sem I/O)
 │   ├── collectors/           # coleta, normalização e orquestração
 │   ├── database/             # engine, schema, migrações, repositórios
-│   ├── statistics/           # estatística descritiva  (Etapa 5)
-│   ├── analytics/            # relatórios, comparações, backtesting  (Etapa 5)
+│   ├── statistics/           # estatística descritiva (funções puras)
+│   ├── analytics/            # relatórios, observado × esperado, comparação de períodos
 │   ├── generators/           # estratégias de geração  (Etapa 6)
 │   ├── models/               # ML experimental  (Etapa 8)
 │   ├── cli.py                # CLI `lottery-intel`
