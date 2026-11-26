@@ -2,6 +2,6 @@
 
 > Arquivo gerado automaticamente pelo workflow `Update data`. Não edite à mão.
 
-Última execução: **25/11/2026 11:43 UTC**
+Última execução: **26/11/2026 11:25 UTC**
 
 Nenhuma modalidade coletada nesta execução.
