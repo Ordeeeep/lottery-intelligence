@@ -37,7 +37,7 @@ class Settings(BaseSettings):
     environment: Environment = "development"
 
     # --- persistence -----------------------------------------------------
-    database_url: str = "postgresql+psycopg://lottery:lottery@localhost:5432/lottery"
+    database_url: str = "postgresql+psycopg://lottery:lottery@localhost:5433/lottery"
     database_echo: bool = False
     database_pool_size: int = Field(default=5, ge=1, le=50)
 
@@ -56,8 +56,7 @@ class Settings(BaseSettings):
     http_backoff: float = Field(default=1.5, gt=0)
     http_min_interval: float = Field(default=1.0, ge=0)
     http_user_agent: str = (
-        f"lottery-intelligence/{__version__} "
-        "(+https://github.com/lottery-intelligence/lottery-intelligence)"
+        f"lottery-intelligence/{__version__} (+https://github.com/Ordeeeep/lottery-intelligence)"
     )
 
     @field_validator("log_level")

@@ -23,6 +23,7 @@ htmlcov/
 .benchmarks/
 
 # --- Environment / secrets ---
+.streamlit/secrets.toml
 .env
 .env.*
 !.env.example

@@ -1,11 +1,4 @@
-# =============================================================================
-# Lottery Intelligence - servicos de infraestrutura
-#
-#   docker compose up -d db        # PostgreSQL para desenvolvimento
-#   docker compose logs -f db
-#
-# O servico `dashboard` entra na Etapa 7 e o `updater` (cron) na Etapa 9.
-# =============================================================================
+
 name: lottery-intelligence
 
 services:
@@ -18,7 +11,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lottery}
       TZ: America/Sao_Paulo
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -29,6 +22,12 @@ services:
       start_period: 10s
 
   dashboard:
+    command:
+      - sh
+      - -ec
+      - |
+        lottery-intel db init
+        exec streamlit run app/dashboard/main.py --server.port=8501 --server.address=0.0.0.0
     build: .
     image: lottery-intelligence:local
     restart: unless-stopped
@@ -37,10 +36,13 @@ services:
         condition: service_healthy
     environment:
       LI_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-lottery}:${POSTGRES_PASSWORD:-lottery}@db:5432/${POSTGRES_DB:-lottery}
+      LI_CONFIG_DIR: /app/config/lotteries
       LI_LOG_LEVEL: ${LI_LOG_LEVEL:-INFO}
       LI_LOG_FORMAT: ${LI_LOG_FORMAT:-json}
+    volumes:
+      - ./config:/app/config:ro
     ports:
-      - "${DASHBOARD_PORT:-8501}:8501"
+      - "127.0.0.1:${DASHBOARD_PORT:-8501}:8501"
 
   updater:
     build: .
@@ -51,15 +53,17 @@ services:
         condition: service_healthy
     environment:
       LI_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-lottery}:${POSTGRES_PASSWORD:-lottery}@db:5432/${POSTGRES_DB:-lottery}
+      LI_CONFIG_DIR: /app/config/lotteries
       LI_LOG_LEVEL: ${LI_LOG_LEVEL:-INFO}
       LI_LOG_FORMAT: ${LI_LOG_FORMAT:-json}
       LI_HTTP_MIN_INTERVAL: "1.0"
+    volumes:
+      - ./config:/app/config:ro
     command:
       - sh
-      - -c
+      - -ec
       - |
-        alembic upgrade head
-        lottery-intel collect --all
+        lottery-intel collect --all --sink database
         lottery-intel db stats
 
 volumes:

@@ -813,6 +813,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args: Any = parser.parse_args(argv)
     settings = get_settings()
+    if args.config_dir is None:
+        args.config_dir = settings.config_dir
     configure_logging(
         level=settings.log_level,
         json_output=(args.log_format or settings.log_format) == "json",

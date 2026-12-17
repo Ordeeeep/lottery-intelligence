@@ -5,7 +5,7 @@
 #   docker build -t lottery-intelligence .
 #   docker run --rm lottery-intelligence lotteries
 #
-# O dashboard Streamlit passa a ser o CMD na Etapa 7 (ver docs/ROADMAP.md).
+# O dashboard Streamlit é o processo principal da imagem.
 # =============================================================================
 
 FROM python:3.12-slim AS builder
@@ -22,7 +22,7 @@ COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
 
 RUN /opt/venv/bin/pip install --upgrade pip \
- && /opt/venv/bin/pip install ".[dashboard]"
+ && /opt/venv/bin/pip install ".[dashboard,ml]"
 
 
 FROM python:3.12-slim AS runtime

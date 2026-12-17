@@ -133,3 +133,12 @@ def test_generator_page_saves_tickets(monkeypatch: pytest.MonkeyPatch, tmp_path:
         assert "jogo(s) gerado(s)" in _texts(instance)
     finally:
         clear_settings_cache()
+
+
+def test_uninitialized_database_shows_setup(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("LI_DATABASE_URL", f"sqlite:///{(tmp_path / 'new.db').as_posix()}")
+    instance = AppTest.from_file(str(APP), default_timeout=60).run()
+    assert not instance.exception
+    assert "lottery-intel db init" in _texts(instance)
