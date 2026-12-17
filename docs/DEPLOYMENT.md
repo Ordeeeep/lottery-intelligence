@@ -1,5 +1,11 @@
 # Publicação do dashboard
 
+## Streamlit Community Cloud sem banco externo
+
+Selecione o repositório `Ordeeeep/lottery-intelligence`, a branch `main` e o arquivo `streamlit_app.py` na raiz. Use Python 3.12. Deixe Secrets vazio. O histórico público vem dos arquivos em `config/`. Cada sessão mantém seus próprios jogos em memória.
+
+## Alternativa com PostgreSQL para acesso restrito
+
 O painel grava jogos em um banco compartilhado. Proteja o acesso com autenticação externa e use um banco dedicado.
 
 ## Pré-requisitos

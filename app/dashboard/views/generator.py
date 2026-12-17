@@ -26,6 +26,8 @@ from lottery_intelligence.settings import get_settings
 def render(*, spec: LotterySpec, frame: pd.DataFrame, report: LotteryReport) -> None:
     """Render the generator and the saved tickets."""
     st.subheader("Gerar jogos")
+    if st.session_state.get("_public"):
+        st.caption("Últimos 20 jogos por modalidade. Ao recarregar a página, eles serão apagados.")
     st.info(DISCLAIMER, icon="🎲")
 
     with st.form("generator"):
@@ -117,11 +119,18 @@ def _persist(spec: LotterySpec, result: GenerationResult) -> int:
         )
         for ticket in result.tickets
     ]
+    if st.session_state.get("_public"):
+        key = f"_tickets_{spec.slug}"
+        st.session_state[key] = (records + st.session_state.get(key, []))[:20]
+        return len(records)
     return save_tickets(get_settings().database_url, records)
 
 
 def _render_saved(spec: LotterySpec, frame: pd.DataFrame) -> None:
-    records = load_tickets(get_settings().database_url, spec.slug, limit=20)
+    if st.session_state.get("_public"):
+        records = st.session_state.get(f"_tickets_{spec.slug}", [])
+    else:
+        records = load_tickets(get_settings().database_url, spec.slug, limit=20)
     if not records:
         st.caption("Nenhum jogo salvo ainda para esta modalidade.")
         return

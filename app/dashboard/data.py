@@ -61,3 +61,11 @@ def save_tickets(database_url: str, tickets: list[TicketRecord]) -> int:
 
 
 __all__ = ["load_available", "load_frame", "load_tickets", "save_tickets"]
+
+
+@st.cache_data(show_spinner=False)
+def public_frame(slug: str) -> pd.DataFrame:
+    """Cache only public results, never visitor tickets."""
+    from scripts.public_history import public_history
+
+    return draw_frame(public_history()[slug])

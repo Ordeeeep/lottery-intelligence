@@ -16,7 +16,7 @@ font = "sans serif"
 
 [client]
 toolbarMode = "minimal"
-showErrorDetails = true
+showErrorDetails = false
 
 [server]
 headless = true

@@ -81,7 +81,7 @@ def _index_of(options: list[str], value: str | None) -> int:
     return 0
 
 
-def main() -> None:
+def main(*, public: bool = False) -> None:
     """Render the whole dashboard for the current sidebar selection."""
     st.set_page_config(
         page_title="Lottery Intelligence",
@@ -90,7 +90,9 @@ def main() -> None:
         initial_sidebar_state="expanded",
     )
 
-    _load_streamlit_secrets()
+    st.session_state["_public"] = public
+    if not public:
+        _load_streamlit_secrets()
     settings = get_settings()
 
     # Load lottery definitions from the configured catalog directory.
@@ -100,7 +102,12 @@ def main() -> None:
     st.sidebar.title("Lottery Intelligence")
     st.sidebar.caption("Análise estatística das loterias brasileiras")
 
-    available = [slug for slug, draws in load_available(settings.database_url) if draws]
+    if public:
+        from scripts.seed import TOTALS
+
+        available = list(TOTALS)
+    else:
+        available = [slug for slug, draws in load_available(settings.database_url) if draws]
     available = [slug for slug in available if slug in specs]
 
     if not available:
@@ -120,7 +127,15 @@ def main() -> None:
     )
     spec = specs[slug]
 
-    frame = load_frame(settings.database_url, spec.slug)
+    if public:
+        from app.dashboard.data import public_frame
+
+        frame = public_frame(slug)
+        st.sidebar.caption(
+            f"Último concurso: {int(frame.contest.max())} · {frame.draw_date.max():%d/%m/%Y}"
+        )
+    else:
+        frame = load_frame(settings.database_url, spec.slug)
     if frame.empty:
         st.title("Lottery Intelligence")
         st.warning(
@@ -167,4 +182,5 @@ def main() -> None:
     PAGES[page](spec=spec, frame=frame, report=report)
 
 
-main()
+if __name__ == "__main__":
+    main()

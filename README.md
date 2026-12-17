@@ -10,6 +10,10 @@ Explore o histórico das loterias brasileiras, compare períodos e confira jogos
 
 > Sorteios são eventos aleatórios. Frequências e atrasos não preveem os próximos resultados. Nenhum filtro ou modelo aumenta a probabilidade de acerto de uma combinação.
 
+## Publicar no Streamlit Community Cloud
+
+Use `streamlit_app.py` como arquivo principal. O modo público carrega o histórico sem banco externo e mantém os jogos de cada visitante apenas na sessão. [Guia de implantação](docs/DEPLOYMENT.md).
+
 ## Abrir no Windows
 
 1. Instale o [Python](https://www.python.org/downloads/) 3.11 ou superior com o comando `python` disponível no terminal. Recomendamos o Python 3.12.
