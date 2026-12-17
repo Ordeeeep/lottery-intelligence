@@ -8,6 +8,8 @@ go through this module.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import Inspector, inspect
@@ -24,6 +26,8 @@ def alembic_config(database_url: str) -> Config:
     from ..domain.registry import project_root
 
     root = project_root()
+    if not (root / "alembic.ini").is_file():
+        root = Path.cwd()
     ini = root / "alembic.ini"
     if not ini.is_file():
         raise ConfigurationError(

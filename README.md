@@ -1,5 +1,9 @@
 # Lottery Intelligence
 
+[![CI](https://github.com/Ordeeeep/lottery-intelligence/actions/workflows/ci.yml/badge.svg)](https://github.com/Ordeeeep/lottery-intelligence/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
+
 > Plataforma open source de análise estatística dos resultados históricos das loterias brasileiras.
 
 **Lottery Intelligence** coleta todo o histórico disponível das loterias da Caixa, armazena em banco
@@ -112,22 +116,22 @@ config/lotteries ──► domain.registry ──► domain.spec ◄── domai
 
 ## Stack
 
-Python 3.11+ · Pandas · NumPy · Pydantic v2 · SQLAlchemy 2 · PostgreSQL · Streamlit · Plotly ·
-Scikit-learn (extra `ml`) · Pytest · Ruff · Mypy · Docker · GitHub Actions.
+Python 3.11+ · Pandas · NumPy · Pydantic v2 · SQLAlchemy 2 · Alembic · PostgreSQL · Streamlit ·
+Plotly · Scikit-learn (extra `ml`) · Pytest · Ruff · Mypy · Docker · GitHub Actions.
 
 ---
 
 ## Instalação
 
 ```bash
-git clone https://github.com/lottery-intelligence/lottery-intelligence.git
+git clone https://github.com/Ordeeeep/lottery-intelligence.git
 cd lottery-intelligence
 
 python -m venv .venv
 source .venv/bin/activate           # Windows: .venv\Scripts\Activate.ps1
 
-pip install -e ".[dev,dashboard]"   # biblioteca + ferramentas de desenvolvimento + dashboard
-cp .env.example .env                # ajuste o LI_DATABASE_URL se necessário
+pip install -e ".[dev,dashboard,ml]"   # biblioteca + dev + dashboard + ML
+cp .env.example .env                   # ajuste o LI_DATABASE_URL se necessário
 ```
 
 Para rodar apenas os testes, sem banco de dados:
@@ -149,7 +153,18 @@ O `docker-compose.yml` cria o banco `lottery` e o serviço do dashboard:
 docker compose up -d --build   # db + dashboard em http://localhost:8501
 ```
 
-O workflow **Update data** mantém o banco atualizado depois dos sorteios (ver
+O painel aplica as migrações antes de iniciar. Para carregar os primeiros 20 concursos,
+execute o comando abaixo e clique em **Recarregar dados** no painel vazio.
+
+```bash
+docker compose exec dashboard lottery-intel collect --lottery mega-sena --limit 20 --sink database
+```
+
+Para continuar o histórico de todas as modalidades, use `docker compose --profile jobs run --rm updater`.
+A conexão local usa a porta 5433. Entre os contêineres, o endereço é `db:5432`.
+
+O workflow **Update data** requer o segredo `LI_DATABASE_URL` apontando para um banco
+persistente acessível pelo GitHub Actions. Ele atualiza esse banco depois dos sorteios (ver
 [Automação](#automação)).
 
 ---
@@ -296,6 +311,12 @@ As visualizações são **compartilháveis por link**: `?lottery=mega-sena&windo
 O dashboard lê do banco (`LI_DATABASE_URL`); sem dados ele mostra o comando exato para popular.
 Para subir tudo em containers: `docker compose up -d --build` (dashboard em `localhost:8501`).
 
+### Publicar o dashboard
+
+O procedimento para publicar o dashboard no Streamlit Community Cloud está em
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). A publicação exige um PostgreSQL externo: o filesystem
+do Streamlit Cloud pode ser reiniciado e não deve ser usado para armazenar o banco.
+
 Em Python:
 
 ```python
@@ -349,7 +370,7 @@ Todas as configurações usam o prefixo `LI_`. Veja [.env.example](.env.example)
 
 | Variável | Padrão | Descrição |
 | --- | --- | --- |
-| `LI_DATABASE_URL` | `postgresql+psycopg://lottery:lottery@localhost:5432/lottery` | Conexão (aceita `sqlite` para desenvolvimento) |
+| `LI_DATABASE_URL` | `postgresql+psycopg://lottery:lottery@localhost:5433/lottery` | Conexão (aceita `sqlite` para desenvolvimento) |
 | `LI_CONFIG_DIR` | `./config/lotteries` | Catálogo de modalidades |
 | `LI_DATA_DIR` | `./data` | Dados brutos e processados |
 | `LI_LOG_LEVEL` | `INFO` | Nível de log |
@@ -382,12 +403,18 @@ lottery-intelligence/
 │   ├── settings.py           # configuração tipada
 │   ├── logging.py            # logs estruturados
 │   └── exceptions.py         # hierarquia de erros
-├── tests/                    # pytest
-├── .github/workflows/        # CI + atualização de dados
+├── tests/                    # pytest (unitário + integração + AppTest)
+├── docs/images/              # capturas do dashboard usadas no README
+├── .github/                  # workflows, dependabot, templates
+├── .streamlit/config.toml    # tema do dashboard
+├── alembic.ini
 ├── Dockerfile
 ├── docker-compose.yml
 ├── pyproject.toml
 ├── requirements.txt
+├── CHANGELOG.md
+├── SECURITY.md
+├── CODE_OF_CONDUCT.md
 └── .env.example
 ```
 
@@ -408,6 +435,7 @@ Manutenção automatizada: Dependabot semanal (pip e Actions) e mensal (Docker),
 de pull request que já exigem a checagem de honestidade estatística.
 
 ## Qualidade
+
 ```bash
 pytest --cov=lottery_intelligence --cov-report=term-missing
 ruff check .
@@ -415,8 +443,11 @@ ruff format --check .
 mypy
 ```
 
-O CI roda tudo isso em Python 3.11 e 3.12 a cada push e pull request, além de construir a imagem
-Docker.
+Situação atual: **340 testes** (unitários + integração + AppTest do dashboard), cobertura alta em
+`src/`, `ruff` e `mypy --strict` limpos.
+
+O CI roda tudo isso em Python 3.11, 3.12 e 3.13 a cada push e pull request, valida as migrações
+contra um PostgreSQL real e constrói a imagem Docker com smoke test do dashboard.
 
 ---
 
@@ -437,8 +468,12 @@ conhecidas estão em [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
 
 ## Roadmap
 
-O desenvolvimento é incremental, etapa por etapa, com testes ao fim de cada uma. O plano detalhado,
-incluindo critérios de aceite, está em [docs/ROADMAP.md](docs/ROADMAP.md).
+Todas as etapas planejadas foram entregues na `v1.0.0`. O histórico detalhado, com critérios de
+aceite e evidências de validação, está em [docs/ROADMAP.md](docs/ROADMAP.md); as mudanças por versão
+estão em [CHANGELOG.md](CHANGELOG.md).
+
+Ideias para depois da 1.0 (sem compromisso): API somente-leitura, +Milionária e Loteca, exportação
+Parquet pública e um teste formal de aleatoriedade por modalidade.
 
 ---
 

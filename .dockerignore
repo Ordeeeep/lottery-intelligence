@@ -16,6 +16,7 @@ tests
 !README.md
 *.db
 *.sqlite
+.streamlit/secrets.toml
 .env
 .env.*
 !.env.example

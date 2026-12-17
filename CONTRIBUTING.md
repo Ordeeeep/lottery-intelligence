@@ -19,7 +19,7 @@ arquitetura registrada no [ADR 0004](docs/adr/0004-honestidade-estatistica.md) e
 Requisitos: Python 3.11+ e Git. Docker é opcional (apenas para PostgreSQL).
 
 ```bash
-git clone https://github.com/lottery-intelligence/lottery-intelligence.git
+git clone https://github.com/Ordeeeep/lottery-intelligence.git
 cd lottery-intelligence
 
 python -m venv .venv
@@ -130,8 +130,13 @@ alternativas descartadas.
 
 ## Código de conduta
 
-Seja respeitoso e objetivo. Crítica é bem-vinda; desqualificação pessoal não. Assédio, discriminação
-e conteúdo ofensivo resultam em bloqueio.
+Este projeto adota o [Código de Conduta](CODE_OF_CONDUCT.md) do Contributor Covenant. Seja
+respeitoso e objetivo: crítica é bem-vinda, desqualificação pessoal não.
+
+## Segurança
+
+Vulnerabilidades devem ser reportadas em canal privado, conforme [SECURITY.md](SECURITY.md) — não
+abra issue pública com detalhes técnicos.
 
 ---
 

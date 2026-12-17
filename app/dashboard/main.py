@@ -10,6 +10,7 @@ the same disclaimer: draws are random and nothing here predicts the next one.
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -34,6 +35,7 @@ from app.dashboard.views import (  # noqa: E402
 )
 from lottery_intelligence.analytics.reports import report_from_frame  # noqa: E402
 from lottery_intelligence.domain.registry import list_specs  # noqa: E402
+from lottery_intelligence.exceptions import PersistenceError  # noqa: E402
 from lottery_intelligence.settings import get_settings  # noqa: E402
 from lottery_intelligence.statistics.frames import draw_count  # noqa: E402
 from lottery_intelligence.statistics.periods import last_draws  # noqa: E402
@@ -77,21 +79,41 @@ def main() -> None:
         initial_sidebar_state="expanded",
     )
 
+    # Secrets are loaded lazily on first access, including membership checks.
+    try:
+        for key in ("LI_DATABASE_URL", "LI_ENVIRONMENT", "LI_LOG_FORMAT", "LI_CONFIG_DIR"):
+            if key not in os.environ and key in st.secrets:
+                os.environ[key] = str(st.secrets[key])
+    except FileNotFoundError:
+        pass
     settings = get_settings()
-    specs = {spec.slug: spec for spec in list_specs()}
+    specs = {spec.slug: spec for spec in list_specs(config_dir=settings.config_dir)}
 
     st.sidebar.title("Lottery Intelligence")
     st.sidebar.caption("Análise estatística das loterias brasileiras")
 
-    available = [slug for slug, draws in load_available(settings.database_url) if draws]
+    try:
+        available = [slug for slug, draws in load_available(settings.database_url) if draws]
+    except PersistenceError:
+        st.error(
+            "Não foi possível consultar o banco. Confira LI_DATABASE_URL e a conexão. "
+            "Para preparar as tabelas, execute `lottery-intel db init`."
+        )
+        st.stop()
     available = [slug for slug in available if slug in specs]
     if not available:
         st.title("Lottery Intelligence")
         st.warning(
             "Nenhum dado no banco configurado.\n\n"
-            "Rode `lottery-intel collect --all --sink database` e recarregue a página.",
+            "Execute `lottery-intel collect --lottery mega-sena --limit 20 --sink database`. "
+            "No Docker, use `docker compose exec dashboard lottery-intel collect "
+            "--lottery mega-sena --limit 20 --sink database`.",
             icon="⚠️",
         )
+        if st.button("Recarregar dados"):
+            load_available.clear()
+            load_frame.clear()
+            st.rerun()
         st.stop()
 
     slug = st.sidebar.selectbox(

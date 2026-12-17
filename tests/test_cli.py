@@ -100,3 +100,11 @@ def test_collect_parser_all_flag() -> None:
     assert args.all is True
     assert args.lotteries is None
     assert args.full is False
+
+
+def test_cli_uses_configured_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from lottery_intelligence.domain.registry import default_config_dir
+
+    monkeypatch.setenv("LI_CONFIG_DIR", str(tmp_path))
+    assert main(["lotteries"]) == 1
+    assert main(["--config-dir", str(default_config_dir()), "lotteries"]) == 0

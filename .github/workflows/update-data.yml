@@ -1,6 +1,6 @@
 name: Update data
 
-# Atualiza o historico armazenado no PostgreSQL e publica um snapshot.
+# Atualiza o historico armazenado no PostgreSQL de producao e publica um snapshot.
 # Roda depois dos sorteios, todos os dias, e tambem sob demanda.
 
 on:
@@ -36,7 +36,7 @@ env:
   LI_LOG_LEVEL: INFO
   LI_HTTP_MIN_INTERVAL: "1.0"
   LI_HTTP_MAX_RETRIES: "3"
-  LI_DATABASE_URL: postgresql+psycopg://lottery:lottery@localhost:5432/lottery
+  LI_DATABASE_URL: ${{ secrets.LI_DATABASE_URL }}
 
 jobs:
   prepare:
@@ -58,12 +58,23 @@ jobs:
 
           raw = os.environ.get("INPUT_LOTTERIES", "") or ""
           slugs = [part.strip() for part in raw.split(",") if part.strip()]
-          if not slugs:
-              slugs = sorted(path.stem for path in pathlib.Path("config/lotteries").glob("*.yaml"))
+          allowed = {path.stem for path in pathlib.Path("config/lotteries").glob("*.yaml")}
+          if not set(slugs) <= allowed:
+              raise SystemExit("Modalidade desconhecida")
+          slugs = sorted(set(slugs) or allowed)
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
               handle.write(f"matrix={json.dumps({'lottery': slugs})}\n")
           print("modalidades:", ", ".join(slugs))
           PY
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Preparar banco antes das coletas paralelas
+        run: |
+          test -n "$LI_DATABASE_URL" || { echo "Configure o segredo LI_DATABASE_URL"; exit 1; }
+          pip install -e .
+          lottery-intel db init
 
   collect:
     name: Coletar ${{ matrix.lottery }}
@@ -73,20 +84,6 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.prepare.outputs.matrix) }}
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: lottery
-          POSTGRES_PASSWORD: lottery
-          POSTGRES_DB: lottery
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U lottery -d lottery"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
       - uses: actions/checkout@v4
 
@@ -99,15 +96,15 @@ jobs:
       - name: Instalar dependencias
         run: pip install -e .
 
-      - name: Aplicar migracoes
-        run: alembic upgrade head
 
       - name: Coletar resultados
+        env:
+          LIMIT: ${{ inputs.limit || '500' }}
         run: |
           if [ "${{ inputs.full }}" = "true" ]; then
-            lottery-intel collect --lottery "${{ matrix.lottery }}" --full
+            lottery-intel collect --lottery "${{ matrix.lottery }}" --full --sink database
           else
-            lottery-intel collect --lottery "${{ matrix.lottery }}" --limit "${{ inputs.limit || '500' }}"
+            lottery-intel collect --lottery "${{ matrix.lottery }}" --limit "$LIMIT" --sink database
           fi
 
       - name: Exportar snapshot

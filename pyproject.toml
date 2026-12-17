@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lottery-intelligence"
-version = "0.8.0"
+version = "1.0.0"
 description = "Plataforma de analise estatistica de resultados historicos de loterias brasileiras"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -53,9 +53,9 @@ all = ["lottery-intelligence[dashboard,ml]"]
 lottery-intel = "lottery_intelligence.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/lottery-intelligence/lottery-intelligence"
-Documentation = "https://github.com/lottery-intelligence/lottery-intelligence/tree/main/docs"
-Issues = "https://github.com/lottery-intelligence/lottery-intelligence/issues"
+Homepage = "https://github.com/Ordeeeep/lottery-intelligence"
+Documentation = "https://github.com/Ordeeeep/lottery-intelligence/tree/main/docs"
+Issues = "https://github.com/Ordeeeep/lottery-intelligence/issues"
 
 [tool.setuptools]
 package-dir = { "" = "src" }

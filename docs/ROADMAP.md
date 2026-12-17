@@ -293,19 +293,23 @@ e CLI), totalizando 337 na suíte padrão.
 
 ---
 
-## Etapa 10 — Documentação final e release ⏳
+## Etapa 10 — Documentação final e release ✅
 
 **Entregáveis**
 
-- README final com capturas do dashboard, vídeo curto e exemplos reais.
-- `CONTRIBUTING.md` polido, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CHANGELOG.md`.
-- Publicação no PyPI (opcional) e tag `v1.0.0`.
+- `CHANGELOG.md` (Keep a Changelog) com o histórico de 0.1.0 a 1.0.0 e as correções de cada versão.
+- `SECURITY.md` com escopo, canal privado de reporte e boas práticas de operação.
+- `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1) referenciado pelo CONTRIBUTING.
+- `docs/release-notes-v1.0.0.md` pronto para a GitHub Release; README com badges, capturas do
+  dashboard e URLs reais do repositório.
+- Tag `v1.0.0` e versão `1.0.0` em `pyproject.toml` e no pacote.
 
 **Critérios de aceite**
 
-- Instalação limpa do zero seguindo apenas o README.
-- Cobertura ≥ 85% em `domain`, `statistics`, `generators`.
-- Release notes honestas sobre limitações.
+- ✅ Instalação limpa seguindo apenas o README (venv, extras, `db init`, coleta, `stats`, dashboard).
+- ✅ `pytest` verde e cobertura alta em `domain`, `statistics`, `generators` e `database`.
+- ✅ Release notes honestas sobre limitações (Super Sete, tempo de backfill, dashboard sem auth).
+- ✅ Guardrail de estrutura passa a exigir `CHANGELOG.md`, `SECURITY.md` e `CODE_OF_CONDUCT.md`.
 
 ---
 

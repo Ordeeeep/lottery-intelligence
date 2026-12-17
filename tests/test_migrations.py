@@ -82,3 +82,14 @@ def test_downgrade_removes_every_table(migrated: tuple[Config, str]) -> None:
         engine.dispose()
 
     assert remaining == {"alembic_version"}
+
+
+def test_installed_package_migrations(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from lottery_intelligence.database.migrations import database_schema_ready, upgrade_database
+
+    monkeypatch.chdir(project_root())
+    monkeypatch.setattr("lottery_intelligence.domain.registry._PROJECT_ROOT", tmp_path)
+    url = f"sqlite:///{(tmp_path / 'installed.db').as_posix()}"
+    upgrade_database(url)
+    upgrade_database(url)
+    assert database_schema_ready(url)
