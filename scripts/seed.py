@@ -1,5 +1,6 @@
 """Load the bundled public results without replacing existing contests or tickets."""
 
+import argparse
 import csv
 import gzip
 from datetime import date
@@ -37,13 +38,19 @@ def load_history() -> dict[str, list[Draw]]:
     return groups
 
 
-def seed(db: Database) -> None:
+def seed(db: Database, lottery: str | None = None) -> None:
     repo = db.repository()
-    missing = {k: set(range(1, n + 1)) - repo.known_contests(k) for k, n in TOTALS.items()}
+    missing = {
+        k: set(range(1, n + 1)) - repo.known_contests(k)
+        for k, n in TOTALS.items()
+        if lottery is None or k == lottery
+    }
     if not any(missing.values()):
         return
     print("Preparando o histórico local. Aguarde...", flush=True)
     for slug, draws in load_history().items():
+        if slug not in missing:
+            continue
         pending = [d for d in draws if d.contest in missing[slug]]
         if pending:
             print(f"{slug}: {len(pending)} concursos", flush=True)
@@ -51,8 +58,11 @@ def seed(db: Database) -> None:
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--lottery")
+    args = parser.parse_args()
     database = Database.from_settings(get_settings())
     try:
-        seed(database)
+        seed(database, args.lottery)
     finally:
         database.dispose()

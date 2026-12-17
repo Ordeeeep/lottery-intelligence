@@ -58,8 +58,10 @@ jobs:
 
           raw = os.environ.get("INPUT_LOTTERIES", "") or ""
           slugs = [part.strip() for part in raw.split(",") if part.strip()]
-          if not slugs:
-              slugs = sorted(path.stem for path in pathlib.Path("config/lotteries").glob("*.yaml"))
+          catalog = {path.stem for path in pathlib.Path("config/lotteries").glob("*.yaml")}
+          if not set(slugs) <= catalog:
+              raise ValueError("Modalidade desconhecida")
+          slugs = sorted(set(slugs) or catalog)
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
               handle.write(f"matrix={json.dumps({'lottery': slugs})}\n")
           print("modalidades:", ", ".join(slugs))
@@ -103,11 +105,15 @@ jobs:
         run: alembic upgrade head
 
       - name: Coletar resultados
+        env:
+          LIMIT: ${{ inputs.limit || '500' }}
+          LOTTERY: ${{ matrix.lottery }}
         run: |
+          python scripts/seed.py --lottery "$LOTTERY"
           if [ "${{ inputs.full }}" = "true" ]; then
-            lottery-intel collect --lottery "${{ matrix.lottery }}" --full
+            lottery-intel collect --lottery "$LOTTERY" --sink database --full
           else
-            lottery-intel collect --lottery "${{ matrix.lottery }}" --limit "${{ inputs.limit || '500' }}"
+            lottery-intel collect --lottery "$LOTTERY" --sink database --limit "$LIMIT"
           fi
 
       - name: Exportar snapshot
