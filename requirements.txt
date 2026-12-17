@@ -1,17 +1,1 @@
-# Runtime requirements for Lottery Intelligence.
-#
-# pyproject.toml is the source of truth; this file exists for environments that
-# prefer `pip install -r requirements.txt` (Docker images, CI caches, scripts).
-# It mirrors the core dependencies plus the dashboard extra; ML is optional:
-#   pip install "scikit-learn>=1.4"
-numpy>=1.26
-pandas>=2.2
-pydantic>=2.7
-pydantic-settings>=2.3
-PyYAML>=6.0.1
-requests>=2.31
-SQLAlchemy>=2.0.30
-alembic>=1.13
-psycopg[binary]>=3.1.18
-plotly>=5.22
-streamlit>=1.36
+-e .[dashboard]

@@ -37,6 +37,7 @@ data/processed/*
 *.sqlite3
 *.parquet
 *.csv.gz
+!config/history.csv.gz
 logs/
 *.log
 
@@ -49,3 +50,5 @@ snapshots/
 *.swp
 .DS_Store
 Thumbs.db
+
+.streamlit/secrets.toml

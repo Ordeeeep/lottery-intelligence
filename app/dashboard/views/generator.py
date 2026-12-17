@@ -35,6 +35,10 @@ def render(*, spec: LotterySpec, frame: pd.DataFrame, report: LotteryReport) -> 
         seed = columns[2].number_input(
             "Semente (0 = aleatória)", min_value=0, max_value=2**31 - 1, value=0, step=1
         )
+        distinct = False
+        if not spec.numbers.unique:
+            distinct = st.checkbox("Sem repetir dígitos no mesmo jogo", value=True)
+            st.caption("O Super Sete permite dígitos iguais em colunas diferentes.")
         with st.expander("Restrições"):
             require = st.text_input("Incluir dezenas (ex.: 5,10)", "")
             exclude = st.text_input("Evitar dezenas (ex.: 1,2)", "")
@@ -54,6 +58,7 @@ def render(*, spec: LotterySpec, frame: pd.DataFrame, report: LotteryReport) -> 
             strategy=strategy,
             count=int(count),
             seed=int(seed),
+            distinct=distinct,
             require=require,
             exclude=exclude,
             sum_min=int(sum_min),
@@ -72,6 +77,7 @@ def _generate(
     strategy: str,
     count: int,
     seed: int,
+    distinct: bool,
     require: str,
     exclude: str,
     sum_min: int,
@@ -79,6 +85,7 @@ def _generate(
 ) -> None:
     try:
         constraints = TicketConstraints(
+            distinct=distinct,
             required=_parse_numbers(require),
             excluded=_parse_numbers(exclude),
             sum_min=sum_min or None,

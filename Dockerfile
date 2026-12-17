@@ -5,7 +5,7 @@
 #   docker build -t lottery-intelligence .
 #   docker run --rm lottery-intelligence lotteries
 #
-# O dashboard Streamlit passa a ser o CMD na Etapa 7 (ver docs/ROADMAP.md).
+# O dashboard Streamlit é o processo principal da imagem.
 # =============================================================================
 
 FROM python:3.12-slim AS builder
@@ -48,6 +48,7 @@ WORKDIR /app
 
 COPY --chown=app:app config ./config
 COPY --chown=app:app app ./app
+COPY --chown=app:app scripts/seed.py ./scripts/seed.py
 COPY --chown=app:app .streamlit ./.streamlit
 COPY --chown=app:app migrations ./migrations
 COPY --chown=app:app alembic.ini ./alembic.ini

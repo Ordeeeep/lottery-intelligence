@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lottery-intelligence"
-version = "0.8.0"
+version = "1.0.0"
 description = "Plataforma de analise estatistica de resultados historicos de loterias brasileiras"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -13,7 +13,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "Lottery Intelligence contributors" }]
 keywords = ["loteria", "lottery", "estatistica", "data-science", "mega-sena", "open-source"]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
     "Programming Language :: Python :: 3",
@@ -53,9 +53,9 @@ all = ["lottery-intelligence[dashboard,ml]"]
 lottery-intel = "lottery_intelligence.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/lottery-intelligence/lottery-intelligence"
-Documentation = "https://github.com/lottery-intelligence/lottery-intelligence/tree/main/docs"
-Issues = "https://github.com/lottery-intelligence/lottery-intelligence/issues"
+Homepage = "https://github.com/Ordeeeep/lottery-intelligence"
+Documentation = "https://github.com/Ordeeeep/lottery-intelligence/tree/main/docs"
+Issues = "https://github.com/Ordeeeep/lottery-intelligence/issues"
 
 [tool.setuptools]
 package-dir = { "" = "src" }
@@ -67,7 +67,7 @@ include = ["lottery_intelligence*"]
 [tool.pytest.ini_options]
 minversion = "8.0"
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 addopts = "-ra --strict-markers --strict-config -m 'not network and not integration'"
 markers = [
     "integration: needs a database or other external resource",

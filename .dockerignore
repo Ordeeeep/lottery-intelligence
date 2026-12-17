@@ -20,3 +20,5 @@ tests
 .env.*
 !.env.example
 logs
+
+.streamlit/secrets.toml

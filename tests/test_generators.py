@@ -305,3 +305,12 @@ def test_compare_strategies_records_failures_without_crashing(mega_sena: Lottery
     assert len(table) == len(STRATEGIES)
     assert set(table["games"]) == {0}
     assert table["note"].str.len().gt(0).all()
+
+
+@pytest.mark.parametrize("strategy", available_strategies())
+def test_distinct_columns(super_sete: LotterySpec, strategy: str) -> None:
+    rules = TicketConstraints(distinct=True, excluded=frozenset({2, 5, 8}))
+    generator = build_strategy(strategy, super_sete, frequencies=dict.fromkeys(range(10), 1))
+    result = generator.generate(GenerationRequest(count=10, seed=42, constraints=rules))
+    assert all(set(t.numbers) == {0, 1, 3, 4, 6, 7, 9} for t in result.tickets)
+    assert super_sete.validate_ticket((7, 3, 2, 6, 8, 6, 0)) == (7, 3, 2, 6, 8, 6, 0)

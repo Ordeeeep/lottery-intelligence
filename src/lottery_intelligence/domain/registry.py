@@ -7,6 +7,7 @@ instead of producing wrong statistics later.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Mapping
 from functools import lru_cache
 from pathlib import Path
@@ -31,7 +32,7 @@ def project_root() -> Path:
 
 def default_config_dir() -> Path:
     """Default location of the lottery catalog."""
-    return _PROJECT_ROOT / CATALOG_DIRNAME
+    return Path(os.getenv("LI_CONFIG_DIR") or _PROJECT_ROOT / CATALOG_DIRNAME)
 
 
 def load_catalog(config_dir: Path | str | None = None) -> Mapping[str, LotterySpec]:

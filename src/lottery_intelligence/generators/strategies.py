@@ -19,6 +19,7 @@ from .base import (
     BaseStrategy,
     TicketConstraints,
     TicketStats,
+    _weighted_sample,
     choose_uniform,
     choose_weighted,
 )
@@ -37,7 +38,7 @@ class RandomStrategy(BaseStrategy):
     description: ClassVar[str] = "Combinações uniformes, equivalentes a um sorteio justo."
 
     def propose(self, rng: random.Random, constraints: TicketConstraints) -> tuple[int, ...]:
-        return choose_uniform(rng, self.spec)
+        return _uniform(rng, self.spec, constraints)
 
 
 class FrequencyStrategy(BaseStrategy):
@@ -54,7 +55,14 @@ class FrequencyStrategy(BaseStrategy):
     def propose(self, rng: random.Random, constraints: TicketConstraints) -> tuple[int, ...]:
         weights = self.weights()
         if weights is None:
-            return choose_uniform(rng, self.spec)
+            return _uniform(rng, self.spec, constraints)
+        if constraints.distinct and self.spec.numbers.order is NumberOrder.COLUMN:
+            pool = list(self.spec.numbers.span)
+            allowed = [n for n in pool if n not in constraints.excluded]
+            scores = [
+                w for n, w in zip(pool, weights, strict=True) if n not in constraints.excluded
+            ]
+            return tuple(_weighted_sample(rng, allowed, scores, self.spec.pick_size))
         return choose_weighted(rng, self.spec, weights)
 
 
@@ -67,14 +75,14 @@ class BalancedParityStrategy(BaseStrategy):
     def propose(self, rng: random.Random, constraints: TicketConstraints) -> tuple[int, ...]:
         spec = self.spec
         if spec.numbers.order is NumberOrder.COLUMN:
-            return choose_uniform(rng, spec)
+            return _uniform(rng, spec, constraints)
         pool = list(spec.numbers.span)
         evens = [number for number in pool if number % 2 == 0]
         odds = [number for number in pool if number % 2 != 0]
         target = round(spec.pick_size * len(evens) / len(pool))
         target = min(max(target, 0), spec.pick_size)
         if len(evens) < target or len(odds) < spec.pick_size - target:
-            return choose_uniform(rng, spec)
+            return _uniform(rng, spec, constraints)
         chosen = [*rng.sample(evens, target), *rng.sample(odds, spec.pick_size - target)]
         return tuple(sorted(chosen))
 
@@ -88,14 +96,14 @@ class BandSpreadStrategy(BaseStrategy):
     def propose(self, rng: random.Random, constraints: TicketConstraints) -> tuple[int, ...]:
         spec = self.spec
         if spec.numbers.order is NumberOrder.COLUMN:
-            return choose_uniform(rng, spec)
+            return _uniform(rng, spec, constraints)
         bands = constraints.bands
         buckets: list[list[int]] = [[] for _ in range(bands)]
         for number in spec.numbers.span:
             buckets[band_index(number, spec, bands)].append(number)
         available = [index for index, bucket in enumerate(buckets) if bucket]
         if len(available) < min(spec.pick_size, bands):
-            return choose_uniform(rng, spec)
+            return _uniform(rng, spec, constraints)
 
         rng.shuffle(available)
         chosen = [rng.choice(buckets[band]) for band in available[: spec.pick_size]]
@@ -103,7 +111,7 @@ class BandSpreadStrategy(BaseStrategy):
         needed = spec.pick_size - len(chosen)
         if needed > 0:
             if len(pool) < needed:
-                return choose_uniform(rng, spec)
+                return _uniform(rng, spec, constraints)
             chosen.extend(rng.sample(pool, needed))
         return tuple(sorted(chosen))
 
@@ -139,7 +147,7 @@ class SumBoundedStrategy(BaseStrategy):
         return mean - self.tolerance * deviation, mean + self.tolerance * deviation
 
     def propose(self, rng: random.Random, constraints: TicketConstraints) -> tuple[int, ...]:
-        return choose_uniform(rng, self.spec)
+        return _uniform(rng, self.spec, constraints)
 
     def accepts(
         self, numbers: tuple[int, ...], stats: TicketStats, constraints: TicketConstraints
@@ -157,7 +165,7 @@ class AntiClusterStrategy(BaseStrategy):
     description: ClassVar[str] = "Evita sequências longas e jogos concentrados em uma faixa."
 
     def propose(self, rng: random.Random, constraints: TicketConstraints) -> tuple[int, ...]:
-        return choose_uniform(rng, self.spec)
+        return _uniform(rng, self.spec, constraints)
 
     def accepts(
         self, numbers: tuple[int, ...], stats: TicketStats, constraints: TicketConstraints
@@ -190,6 +198,11 @@ class CustomStrategy(BaseStrategy):
                     f"{spec.slug}: every number was excluded",
                     context={"lottery": spec.slug},
                 )
+            if constraints.distinct:
+                pool = [n for n in allowed if n not in required]
+                chosen = [*required, *rng.sample(pool, spec.pick_size - len(required))]
+                rng.shuffle(chosen)
+                return tuple(chosen)
             values: list[int | None] = [None] * spec.pick_size
             positions = list(range(spec.pick_size))
             rng.shuffle(positions)
@@ -287,3 +300,12 @@ __all__ = [
     "requires_history",
     "strategy_descriptions",
 ]
+
+
+def _uniform(
+    rng: random.Random, spec: LotterySpec, constraints: TicketConstraints
+) -> tuple[int, ...]:
+    if constraints.distinct and spec.numbers.order is NumberOrder.COLUMN:
+        pool = [n for n in spec.numbers.span if n not in constraints.excluded]
+        return tuple(rng.sample(pool, spec.pick_size))
+    return choose_uniform(rng, spec)

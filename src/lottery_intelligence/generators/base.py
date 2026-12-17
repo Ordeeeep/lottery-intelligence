@@ -46,6 +46,7 @@ class TicketConstraints:
     required: frozenset[int] = frozenset()
     excluded: frozenset[int] = frozenset()
     bands: int = DEFAULT_BANDS
+    distinct: bool = False
 
     @property
     def is_empty(self) -> bool:
@@ -60,6 +61,7 @@ class TicketConstraints:
                 self.max_consecutive_run is not None,
                 self.required,
                 self.excluded,
+                self.distinct,
             )
         )
 
@@ -76,6 +78,8 @@ class TicketConstraints:
                 f"{spec.slug}: numbers outside the universe in constraints",
                 context={"lottery": spec.slug, "invalid": sorted(unknown)},
             )
+        if self.distinct and len(pool - self.excluded) < spec.pick_size:
+            raise GenerationError(f"Deixe pelo menos {spec.pick_size} valores disponíveis.")
         overlap = self.required & self.excluded
         if overlap:
             raise GenerationError(
@@ -387,6 +391,8 @@ class BaseStrategy(ABC):
                     candidate = self.spec.validate_ticket(self.propose(rng, request.constraints))
                 except InvalidTicketError:
                     continue
+                if request.constraints.distinct and len(set(candidate)) != len(candidate):
+                    continue
                 if candidate in seen:
                     continue
                 stats = ticket_stats(candidate, self.spec, bands=request.constraints.bands)
@@ -469,6 +475,7 @@ def _describe(constraints: TicketConstraints) -> dict[str, Any]:
         "min_bands": constraints.min_bands,
         "max_consecutive_run": constraints.max_consecutive_run,
         "required": sorted(constraints.required),
+        "distinct": constraints.distinct,
         "excluded": sorted(constraints.excluded),
     }
 

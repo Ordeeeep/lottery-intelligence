@@ -10,6 +10,7 @@ the same disclaimer: draws are random and nothing here predicts the next one.
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -55,6 +56,18 @@ PAGES = {
 }
 
 
+def _load_streamlit_secrets() -> None:
+    """Expose dashboard secrets as the environment variables used by settings."""
+    try:
+        secrets = st.secrets.to_dict()
+    except FileNotFoundError:
+        return
+
+    for key in ("LI_DATABASE_URL", "LI_ENVIRONMENT", "LI_LOG_FORMAT", "LI_CONFIG_DIR"):
+        if key not in os.environ and key in secrets:
+            os.environ[key] = str(secrets[key])
+
+
 def _query(key: str) -> str | None:
     """Read a string query parameter, or ``None`` when absent/empty."""
     value = st.query_params.get(key)
@@ -77,14 +90,19 @@ def main() -> None:
         initial_sidebar_state="expanded",
     )
 
+    _load_streamlit_secrets()
     settings = get_settings()
-    specs = {spec.slug: spec for spec in list_specs()}
+
+    # Load lottery definitions from the configured catalog directory.
+    config_dir = settings.config_dir
+    specs = {spec.slug: spec for spec in list_specs(config_dir=config_dir)}
 
     st.sidebar.title("Lottery Intelligence")
     st.sidebar.caption("Análise estatística das loterias brasileiras")
 
     available = [slug for slug, draws in load_available(settings.database_url) if draws]
     available = [slug for slug in available if slug in specs]
+
     if not available:
         st.title("Lottery Intelligence")
         st.warning(
@@ -119,15 +137,27 @@ def main() -> None:
         index=_index_of(list(WINDOWS), _query("window")),
     )
     window = WINDOWS[window_label]
+
     if window is not None:
         frame = last_draws(frame, window)
 
-    page = st.sidebar.radio("Página", list(PAGES), index=_index_of(list(PAGES), _query("page")))
+    page = st.sidebar.radio(
+        "Página",
+        list(PAGES),
+        index=_index_of(list(PAGES), _query("page")),
+    )
+
     # Keep the URL in sync so a view can be shared as a link.
-    wanted = {"lottery": spec.slug, "window": window_label, "page": page}
+    wanted = {
+        "lottery": spec.slug,
+        "window": window_label,
+        "page": page,
+    }
+
     for key, value in wanted.items():
         if st.query_params.get(key) != value:
             st.query_params[key] = value
+
     st.sidebar.caption(f"{draw_count(frame):,} sorteios na janela".replace(",", "."))
     st.sidebar.divider()
     st.sidebar.caption("Dados: Caixa Econômica Federal · projeto open source MIT")
