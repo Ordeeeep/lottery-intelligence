@@ -14,9 +14,11 @@ import streamlit as st
 from app.dashboard.data import BR_TZ, clear_all_caches
 from lottery_intelligence.collectors.base import build_collector
 from lottery_intelligence.collectors.http import HttpClient
+from lottery_intelligence.collectors.mirror import MirrorCollector
 from lottery_intelligence.database.engine import Database
 from lottery_intelligence.domain.draw import Draw
 from lottery_intelligence.domain.spec import LotterySpec
+from lottery_intelligence.exceptions import LotteryIntelligenceError
 from lottery_intelligence.statistics.frames import draw_frame
 
 log = logging.getLogger(__name__)
@@ -45,9 +47,10 @@ class Refresh:
     def sync(self, specs: list[LotterySpec]) -> str:
         db = Database.from_url(self.url) if self.url else None
         failures = []
+        mirrors = []
         added = 0
         try:
-            with HttpClient(timeout=6, max_retries=1, min_interval=1) as client:
+            with HttpClient(timeout=5, max_retries=0, min_interval=1) as client:
                 for spec in specs:
                     slug = spec.slug
                     try:
@@ -59,12 +62,31 @@ class Refresh:
                             continue
                         last = previous[0]
                         collector = build_collector(spec, client=client)
-                        latest = collector.fetch_latest()
+                        can_fallback = slug in {"mega-sena", "lotofacil", "quina"}
+                        try:
+                            latest = collector.fetch_latest()
+                            if not latest or latest[0].contest < last.contest:
+                                raise ValueError("Stale source")
+                        except (LotteryIntelligenceError, ValueError, TimeoutError):
+                            if not can_fallback:
+                                raise
+                            collector = MirrorCollector(spec, client=client)
+                            latest = collector.fetch_latest()
+                            mirrors.append(spec.name)
+                            can_fallback = False
                         end = latest[0].contest
                         if end < last.contest:
                             raise ValueError("Stale source")
                         for number in range(last.contest + 1, end + 1):
-                            batch = latest if number == end else collector.fetch_contest(number)
+                            try:
+                                batch = latest if number == end else collector.fetch_contest(number)
+                            except (LotteryIntelligenceError, TimeoutError):
+                                if not can_fallback:
+                                    raise
+                                collector = MirrorCollector(spec, client=client)
+                                batch = collector.fetch_contest(number)
+                                mirrors.append(spec.name)
+                                can_fallback = False
                             if len(batch) != spec.draws_per_contest or {
                                 d.draw_index for d in batch
                             } != set(range(spec.draws_per_contest)):
@@ -94,6 +116,8 @@ class Refresh:
                 + "Sem confirmação de "
                 + ", ".join(failures)
             )
+        if mirrors:
+            message += " · Fonte alternativa para " + ", ".join(mirrors)
         return f"{message} · {self.finished:%d/%m %H:%M} (Brasília)"
 
 

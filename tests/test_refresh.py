@@ -99,3 +99,15 @@ def test_session_refresh(tmp_path, monkeypatch):
         assert len(calls) == 2
     finally:
         db.dispose()
+
+
+def test_secondary_provider(monkeypatch, mega_sena):
+    class Unavailable:
+        def fetch_latest(self):
+            raise TimeoutError
+
+    monkeypatch.setattr(refresh, "build_collector", lambda *_a, **_k: Unavailable())
+    monkeypatch.setattr(refresh, "MirrorCollector", lambda *_a, **_k: Feed())
+    service = refresh.Refresh(None, {"mega-sena": [draw(1)]})
+    assert "Fonte alternativa" in service.sync([mega_sena])
+    assert [d.contest for d in service.history["mega-sena"]] == [1, 2, 3]
