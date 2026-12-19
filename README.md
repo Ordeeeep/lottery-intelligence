@@ -59,7 +59,7 @@ O Super Sete permite dígitos iguais em colunas diferentes. A opção **Sem repe
 
 ## Atualização automática
 
-Ao abrir o painel, as modalidades já carregadas são verificadas em segundo plano. Use **Verificar resultados** para consultar novamente. A Mega-Sena, a Lotofácil e a Quina usam a API da Caixa. O Super Sete usa o espelho configurado no catálogo. Se uma fonte falhar, o histórico continua disponível e a próxima consulta retoma do último concurso gravado.
+Ao abrir o painel, as modalidades já carregadas são verificadas em segundo plano. Use **Verificar resultados** para consultar novamente. A Mega-Sena, a Lotofácil e a Quina usam a API da Caixa. Se a consulta à Caixa falhar, o painel tenta a Loterias Caixa API e identifica o uso dessa fonte alternativa. O Super Sete usa esse espelho diretamente. Se uma fonte falhar, o histórico continua disponível e a próxima consulta retoma do último concurso gravado.
 
 No Windows, os novos resultados ficam no banco local. No modo público do Streamlit, o servidor acrescenta os novos concursos em memória ao histórico do repositório. Após reiniciar, ele volta a consultar as fontes. Os jogos de cada visitante ficam somente na sessão. Para desativar a consulta ao abrir, defina `LI_AUTO_REFRESH=0` no ambiente.
 
