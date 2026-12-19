@@ -19,7 +19,17 @@ from lottery_intelligence.domain.registry import project_root
 from lottery_intelligence.settings import clear_settings_cache
 
 APP = project_root() / "app" / "dashboard" / "main.py"
-PAGES = ["Visão geral", "Frequência", "Atrasos", "Distribuições", "Períodos", "Gerar jogos"]
+PAGES = [
+    ("Visão geral", "Dashboard"),
+    ("Frequência", "Frequência"),
+    ("Atrasos", "Atrasos"),
+    ("Distribuições", "Distribuições"),
+    ("Períodos", "Períodos"),
+    ("Gerar jogos", "Gerador e conferência"),
+    ("Machine Learning", "Machine Learning"),
+    ("Base de dados", "Base de dados"),
+    ("Configurações", "Configurações"),
+]
 
 
 def make_draws() -> list[Draw]:
@@ -52,6 +62,7 @@ def build_app(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *, with_data: boo
         database.repository().upsert(make_draws())
     database.dispose()
 
+    monkeypatch.setenv("LI_AUTO_REFRESH", "0")
     monkeypatch.setenv("LI_DATABASE_URL", url)
     clear_settings_cache()
     instance = AppTest.from_file(str(APP), default_timeout=120)
@@ -84,24 +95,32 @@ def _texts(instance: AppTest) -> str:
     return "\n".join(str(element.value) for collection in collections for element in collection)
 
 
+def _nav_button(instance: AppTest, page_key: str):
+    target_key = f"li_nav_{page_key}"
+    for button in instance.sidebar.button:
+        if button.key == target_key:
+            return button
+    raise AssertionError(f"sidebar nav button {target_key!r} not found")
+
+
 def test_dashboard_loads_without_exception(app: AppTest) -> None:
     assert not app.exception, f"dashboard raised: {app.exception}"
-    assert app.title or "Lottery Intelligence" in _texts(app)
+    assert "Lottery Intelligence" in _texts(app)
 
 
 def test_disclaimer_is_visible_on_every_page(app: AppTest) -> None:
-    for page in PAGES:
-        app.sidebar.radio[0].set_value(page)
+    for page_key, _label in PAGES:
+        _nav_button(app, page_key).click()
         app.run()
-        assert not app.exception, f"page {page!r} raised: {app.exception}"
-        assert "Sorteios são aleatórios" in _texts(app), f"missing disclaimer on {page!r}"
+        assert not app.exception, f"page {page_key!r} raised: {app.exception}"
+        assert "Sorteios são aleatórios" in _texts(app), f"missing disclaimer on {page_key!r}"
 
 
 def test_every_page_renders(app: AppTest) -> None:
-    for page in PAGES:
-        app.sidebar.radio[0].set_value(page)
+    for page_key, _label in PAGES:
+        _nav_button(app, page_key).click()
         app.run()
-        assert not app.exception, f"page {page!r} raised: {app.exception}"
+        assert not app.exception, f"page {page_key!r} raised: {app.exception}"
 
 
 def test_only_lotteries_with_data_are_offered(app: AppTest) -> None:
@@ -121,15 +140,33 @@ def test_empty_database_shows_guidance(monkeypatch: pytest.MonkeyPatch, tmp_path
 def test_generator_page_saves_tickets(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     instance = build_app(monkeypatch, tmp_path, with_data=True)
     try:
-        instance.sidebar.radio[0].set_value("Gerar jogos")
+        _nav_button(instance, "Gerar jogos").click()
         instance.run()
         assert not instance.exception
 
-        button = instance.button[0]
-        button.click()
+        gen_buttons = [b for b in instance.button if "Gerar jogos" in b.label]
+        assert gen_buttons, "submit button for generator not found"
+        gen_buttons[0].click()
         instance.run()
 
         assert not instance.exception, f"generator raised: {instance.exception}"
         assert "jogo(s) gerado(s)" in _texts(instance)
     finally:
         clear_settings_cache()
+
+
+def test_literal_search(app: AppTest) -> None:
+    app.text_input(key="li_overview_search").set_value("[").run()
+    assert not app.exception
+    assert app.dataframe[0].value.empty
+
+
+def test_controls_stay_in_sync(app: AppTest) -> None:
+    _nav_button(app, "Configurações").click().run()
+    app.radio(key="li_settings_theme").set_value("Claro").run()
+    assert app.toggle(key="li_sidebar_theme_toggle").value
+    app.selectbox(key="li_settings_window").select("100 últimos").run()
+    assert app.selectbox(key="li_sidebar_window").value == "100 últimos"
+    app.toggle(key="li_sidebar_theme_toggle").set_value(False).run()
+    assert app.radio(key="li_settings_theme").value == "Escuro"
+    assert not app.exception

@@ -11,7 +11,8 @@ def test_bundled_history():
     assert history["super-sete"][-1].numbers == (6, 8, 1, 0, 1, 9, 8)
 
 
-def test_public_sessions_are_isolated():
+def test_public_sessions_are_isolated(monkeypatch):
+    monkeypatch.setenv("LI_AUTO_REFRESH", "0")
     from streamlit.testing.v1 import AppTest
 
     def open_generator():
@@ -25,7 +26,7 @@ def test_public_sessions_are_isolated():
         return app
 
     first = open_generator()
-    first.button[0].click().run()
+    next(b for b in first.button if b.label == "Gerar jogos").click().run()
     assert not first.exception
     assert len(first.session_state["_tickets_mega-sena"]) == 5
     second = open_generator()

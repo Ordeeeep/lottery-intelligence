@@ -1,17 +1,18 @@
-# Theme and client configuration for the dashboard.
+# Theme and client configuration for Lottery Intelligence dashboard.
 #
-# Streamlit reads this file from the working directory; the Docker image sets
-# WORKDIR /app and copies it, so the same theme applies in containers.
+# Primary theme is Dark (Linear / Vercel / TradingView inspired). Users can
+# toggle between Dark and Light modes inside the application; the CSS theme
+# engine and Plotly chart renderer both react to the active mode.
 #
-# Note: the views live in `app/dashboard/views` (not `pages`) on purpose --
+# Note: views live in `app/dashboard/views` (not `pages`) on purpose --
 # Streamlit would auto-generate a second navigation for a `pages/` directory.
 
 [theme]
-base = "light"
-primaryColor = "#2E7D32"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F4F7F4"
-textColor = "#1B1B1B"
+base = "dark"
+primaryColor = "#34B889"
+backgroundColor = "#101214"
+secondaryBackgroundColor = "#141619"
+textColor = "#F1F3F5"
 font = "sans serif"
 
 [client]
@@ -20,3 +21,6 @@ showErrorDetails = false
 
 [server]
 headless = true
+
+[browser]
+gatherUsageStats = false

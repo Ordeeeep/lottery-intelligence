@@ -57,7 +57,13 @@ O Super Sete permite dígitos iguais em colunas diferentes. A opção **Sem repe
 
 </details>
 
-## Atualizar os resultados
+## Atualização automática
+
+Ao abrir o painel, as modalidades já carregadas são verificadas em segundo plano. Use **Verificar resultados** para consultar novamente. A Mega-Sena, a Lotofácil e a Quina usam a API da Caixa. O Super Sete usa o espelho configurado no catálogo. Se uma fonte falhar, o histórico continua disponível e a próxima consulta retoma do último concurso gravado.
+
+No Windows, os novos resultados ficam no banco local. No modo público do Streamlit, o servidor acrescenta os novos concursos em memória ao histórico do repositório. Após reiniciar, ele volta a consultar as fontes. Os jogos de cada visitante ficam somente na sessão. Para desativar a consulta ao abrir, defina `LI_AUTO_REFRESH=0` no ambiente.
+
+## Coleta manual opcional
 
 A [base incluída](config/history.csv.gz) é uma fotografia de 16/12/2026. O CSV compactado contém modalidade, concurso, data, fonte e números. Reúne resultados da [Caixa](https://loterias.caixa.gov.br/), [As Loterias](https://asloterias.com.br/), [Lotorama](https://lotorama.com.br/), Loterias Caixa API, Estado de Minas, PalpiGuru e Rio de Prêmios. Para conferir prêmios, consulte a Caixa.
 
